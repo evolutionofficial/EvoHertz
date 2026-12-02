@@ -4,6 +4,7 @@ function settingsRender(){const b=$('#setbody');b.textContent='';
   b.append(E('div','sgrp',L('Appearance','Tampilan')),sCard(
     sRow(L('Theme','Tema'),{right:sSeg([['dark',L('Dark','Gelap')],['light',L('Light','Terang')],['auto','Auto']],PREF.theme,v=>{PREF.theme=v;prefSave();applyTheme()})}),
     sRow(L('Performance','Performa'),{sub:L('Auto adapts to your phone. Low-end keeps every picture as it is and only makes the analysis lighter.','Auto menyesuaikan HP kamu. Low-end menjaga semua tampilan tetap sama, hanya analisisnya yang diringankan.'),right:sSeg([['auto','Auto'],['std','Standard'],['low','Low-end']],window.TunePerf?window.TunePerf.mode:'auto',v=>{if(window.TunePerf)window.TunePerf.set(v)})})));
+  if(window.ApkUpdate)b.append(E('div','sgrp',L('App','Aplikasi')),sCard(window.ApkUpdate.row()));
   const u=user||getHint();
   b.append(E('div','sgrp',L('Account','Akun')),sCard(u?sRow(u.name,{sub:u.email,go:acctOpen}):
     sRow(isGuest()?L('Guest','Tamu'):L('Not signed in','Belum masuk'),{sub:L('Sign in with Google','Masuk dengan Google'),go:()=>showWelcome(1)})));
