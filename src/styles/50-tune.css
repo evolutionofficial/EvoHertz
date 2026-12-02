@@ -511,3 +511,19 @@ html[data-meter=bars] #tune[data-mode=vocal] #tnMeter{aspect-ratio:300/110}
   #tune[data-mode=all] #tnRtaPk{display:none}
   #tune[data-mode=all] #tnRtaView{justify-self:start}
 }
+
+/* dBFS: peak and RMS of the digital signal */
+#tnFs{display:flex;flex-direction:column;gap:5px;width:min(94vw,420px);position:relative}
+#tnFs .fsR{display:grid;grid-template-columns:34px minmax(0,1fr) 52px;align-items:center;gap:8px}
+#tnFs small{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
+#tnFs b{font-size:15px;font-variant-numeric:tabular-nums;text-align:right}
+#tnFs .fsB{position:relative;height:10px;border-radius:5px;overflow:hidden;background:linear-gradient(90deg,#7ddc8a 0%,#7ddc8a 68%,#ffc83d 82%,#ff9a2e 92%,#ff5a4d 100%);opacity:.9}
+#tnFs .fsB i{position:absolute;inset:0;background:rgba(20,16,12,.82);transform-origin:right}
+#tnFs .fsB u{position:absolute;top:0;bottom:0;width:2px;background:var(--fg);text-decoration:none;left:0}
+#tnFs .fsU{font-size:10px;letter-spacing:.08em;color:var(--mut);text-align:right;margin-top:-2px}
+#tnSpl[data-meter=vu] #tnFs{display:none}
+#tune[data-mode=all] #tnFs{width:100%;gap:3px}
+#tune[data-mode=all] #tnFs .fsR{grid-template-columns:26px minmax(0,1fr) 44px;gap:6px}
+#tune[data-mode=all] #tnFs small{font-size:9px}#tune[data-mode=all] #tnFs b{font-size:12px}
+#tune[data-mode=all] #tnFs .fsB{height:8px}
+#tune[data-mode=all] #tnFs .fsU{display:none}
