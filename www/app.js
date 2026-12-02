@@ -290,7 +290,109 @@ function createVu(opts = {}) {
 
 return {createWeighting,DEFAULT_OFFSET,createSpl,createVu};
 })();
-const ET=Object.assign({},__m_fft,__m_notes,__m_rta,__m_spl);
+const __m_phase=(()=>{
+// Phase between two input channels (L = channel 1, R = channel 2), per frequency.
+// One complex FFT carries both channels (L in the real part, R in the imaginary part). The cross spectrum Sxy = X·conj(Y) and the two power spectra
+// are averaged over time (about `tau` seconds); from them:
+//   phase     = angle of Sxy, in degrees = phase of L minus phase of R (0 = in phase, ±180 = opposite polarity; positive = R arrives later)
+//   coherence = |Sxy|² / (Sxx·Syy), 0..1: how much of R is a steady copy of L at that frequency (the phase can be trusted where it is high)
+// Also: the broadband correlation (−1..+1) and the delay of R behind L (GCC-PHAT, in ms).
+const { fft } = __m_fft;
+
+function createPhase(opts = {}) {
+  const N = opts.win || 8192, half = N / 2, rows = opts.rows || 256, lo = opts.lo || 20, hi = opts.hi || 20000, tau = opts.tau || 1;
+  const win = new Float64Array(N);
+  for (let i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (N - 1));
+  const re = new Float64Array(N), im = new Float64Array(N);
+  const sxx = new Float64Array(half + 1), syy = new Float64Array(half + 1), sxr = new Float64Array(half + 1), sxi = new Float64Array(half + 1);
+  const phase = new Float64Array(rows), coh = new Float64Array(rows);
+  let cll = 0, crr = 0, clr = 0, seeded = false, delay = NaN, pushes = 0, sr0 = 0, edges = null;
+
+  const reset = () => {
+    sxx.fill(0); syy.fill(0); sxr.fill(0); sxi.fill(0); phase.fill(0); coh.fill(0);
+    cll = crr = clr = 0; seeded = false; delay = NaN; pushes = 0;
+  };
+  const makeEdges = (sr) => {                               // FFT bins covered by each log-spaced row
+    const e = [], k = (f) => f * N / sr;
+    for (let i = 0; i < rows; i++) {
+      const f0 = lo * Math.pow(hi / lo, i / rows), f1 = lo * Math.pow(hi / lo, (i + 1) / rows);
+      let a = Math.floor(k(f0) + 0.5), b = Math.ceil(k(f1) - 0.5);
+      if (b < a) b = a;
+      a = Math.max(1, Math.min(half - 1, a)); b = Math.max(a, Math.min(half - 1, b));
+      e.push([a, b]);
+    }
+    return e;
+  };
+
+  function push(l, r, sr, dt = 40) {
+    if (sr !== sr0) { sr0 = sr; edges = makeEdges(sr); reset(); }
+    const off = Math.min(l.length, r.length) - N;
+    if (off < 0) return null;
+    let ll = 0, rr = 0, lr = 0;
+    for (let i = 0; i < N; i++) {
+      const a = l[off + i], b = r[off + i];
+      ll += a * a; rr += b * b; lr += a * b;
+      re[i] = a * win[i]; im[i] = b * win[i];
+    }
+    const al = seeded ? 1 - Math.exp(-dt / 1000 / tau) : 1;
+    seeded = true;
+    cll += (ll - cll) * al; crr += (rr - crr) * al; clr += (lr - clr) * al;
+    fft(re, im, false);
+    for (let k = 0; k <= half; k++) {
+      const k2 = (N - k) % N, zr = re[k], zi = im[k], wr = re[k2], wi = im[k2];
+      const xr = (zr + wr) / 2, xi = (zi - wi) / 2, yr = (zi + wi) / 2, yi = -(zr - wr) / 2;
+      sxx[k] += (xr * xr + xi * xi - sxx[k]) * al;
+      syy[k] += (yr * yr + yi * yi - syy[k]) * al;
+      sxr[k] += ((xr * yr + xi * yi) - sxr[k]) * al;
+      sxi[k] += ((xi * yr - xr * yi) - sxi[k]) * al;
+    }
+    for (let i = 0; i < rows; i++) {
+      const [a, b] = edges[i];
+      let pr = 0, pi = 0, cs = 0, ws = 0;
+      for (let k = a; k <= b; k++) {
+        const pw = sxx[k] * syy[k], m2 = sxr[k] * sxr[k] + sxi[k] * sxi[k], w = sxx[k] + syy[k];
+        pr += sxr[k]; pi += sxi[k];
+        cs += (pw > 1e-24 ? Math.min(1, m2 / pw) : 0) * w; ws += w;
+      }
+      phase[i] = ws > 1e-14 ? Math.atan2(pi, pr) * 180 / Math.PI : 0;
+      coh[i] = ws > 1e-14 ? cs / ws : 0;
+    }
+    const corr = cll > 1e-14 && crr > 1e-14 ? clr / Math.sqrt(cll * crr) : 0;
+    if (++pushes % 4 === 0) delay = estimateDelay(sr, corr);
+    return {
+      phase, coh, corr: Math.max(-1, Math.min(1, corr)), delayMs: delay,
+      lDb: cll > 1e-14 ? 10 * Math.log10(cll / N) : -200, rDb: crr > 1e-14 ? 10 * Math.log10(crr / N) : -200,
+    };
+  }
+
+  // time delay of R behind L: the peak of the phase-transform cross-correlation (looks only at the phase, so loud bass does not decide), 50 Hz to 8 kHz
+  function estimateDelay(sr, corr) {
+    const k0 = Math.max(1, Math.round(50 * N / sr)), k1 = Math.min(half - 1, Math.round(8000 * N / sr));
+    re.fill(0); im.fill(0);
+    let tot = 0;
+    for (let k = k0; k <= k1; k++) {
+      const m = Math.hypot(sxr[k], sxi[k]);
+      if (m < 1e-18) continue;
+      const cr = sxr[k] / m, ci = sxi[k] / m;
+      re[k] = cr; im[k] = ci; re[N - k] = cr; im[N - k] = -ci; tot++;
+    }
+    if (tot < 8) return NaN;
+    fft(re, im, true);
+    const maxLag = Math.min(Math.floor(0.02 * sr), half - 2);   // ±20 ms
+    let best = 0, bi = 0;
+    for (let n = -maxLag; n <= maxLag; n++) { const v = re[(n + N) % N]; if (v > best) { best = v; bi = n; } }
+    if (best < 0.12 * tot) return NaN;                          // no clear peak: the channels are not copies of each other
+    const y0 = re[(bi - 1 + N) % N], y1 = re[(bi + N) % N], y2 = re[(bi + 1 + N) % N], den = y0 - 2 * y1 + y2;
+    const frac = Math.abs(den) > 1e-12 ? 0.5 * (y0 - y2) / den : 0;
+    return -(bi + Math.max(-0.5, Math.min(0.5, frac))) / sr * 1000;   // the peak of IFFT(X·conj(Y)) sits at minus the delay
+  }
+
+  return { push, reset, rows, size: N };
+}
+
+return {createPhase};
+})();
+const ET=Object.assign({},__m_fft,__m_notes,__m_rta,__m_spl,__m_phase);
 /* ===== src/lib/evomic.js ===== */
 /* EvoMic: one dependable microphone for every Evo app.
    Plain script, no dependencies: copy this single file into any app (it defines the global `EvoMic`).
@@ -322,10 +424,11 @@ const EvoMic=(function(){
       maxDeadRestarts:3,     /* then report 'silent' and stop restarting (a real silent room never gives exact zeros for long) */
       onState:null
     },opts);
-    let ctx=null,stream=null,an=null,buf=null,src=null,wl=null;
+    let ctx=null,stream=null,an=null,buf=null,src=null,wl=null,anL=null,anR=null,bufL=null,bufR=null,split=null;
     let wanted=false,state='idle',appPaused=false,hidden=false,starting=null,retryT=0,retries=0,watchT=0,zeroMs=0,deadRestarts=0,lastCT=-1,stallMs=0;
     const subs=new Set(),G=()=>globalThis;
     const set=(s,why)=>{if(s===state)return;state=s;subs.forEach(f=>{try{f(s,why)}catch(e){}});if(o.onState){try{o.onState(s,why)}catch(e){}}};
+    const chWanted=()=>{const c=o.constraints.channelCount;return (c&&c.ideal)||c||1};
     const track=()=>stream&&stream.getAudioTracks&&stream.getAudioTracks()[0]||null;
     const trackOk=()=>{const t=track();return !!t&&t.readyState==='live'};
     const effPaused=()=>appPaused||hidden;
@@ -335,7 +438,8 @@ const EvoMic=(function(){
       t.forEach(x=>{x.onended=x.onmute=x.onunmute=null;try{x.stop()}catch(e){}});
       try{src&&src.disconnect()}catch(e){}
       if(ctx){ctx.onstatechange=null;try{ctx.close()}catch(e){}}
-      ctx=stream=an=buf=src=null;zeroMs=0;stallMs=0;lastCT=-1}
+      try{split&&split.disconnect()}catch(e){}
+      ctx=stream=an=buf=src=anL=anR=bufL=bufR=split=null;zeroMs=0;stallMs=0;lastCT=-1}
     async function gum(c){return G().navigator.mediaDevices.getUserMedia(c)}
     /* Which input is the best one: a connected USB / wired interface wins over the phone's own microphone. Bluetooth headsets are left alone (their microphone is poor). */
     const BUILTIN=/iphone|ipad|built[- ]?in|internal|speakerphone|earpiece|microphone array|front|back|rear|bottom|top/i,BT=/bluetooth|airpods|hands[- ]?free|headset hf/i;
@@ -362,6 +466,8 @@ const EvoMic=(function(){
       try{ctx=rate?new AC({latencyHint:o.latencyHint,sampleRate:rate}):new AC({latencyHint:o.latencyHint})}catch(e){ctx=new AC({latencyHint:o.latencyHint})}
       src=ctx.createMediaStreamSource(stream);
       an=ctx.createAnalyser();an.fftSize=o.fftSize;an.smoothingTimeConstant=o.smoothing;src.connect(an);buf=new Float32Array(an.fftSize);
+      if(chWanted()>=2){split=ctx.createChannelSplitter(2);src.connect(split);anL=ctx.createAnalyser();anR=ctx.createAnalyser();
+        anL.fftSize=anR.fftSize=o.fftSize;anL.smoothingTimeConstant=anR.smoothingTimeConstant=0;split.connect(anL,0);split.connect(anR,1);bufL=new Float32Array(o.fftSize);bufR=new Float32Array(o.fftSize)}
       const t=track();
       t.onended=()=>{if(wanted)restart('track-ended')};
       t.onmute=()=>{if(wanted)set('recovering','muted')};          /* iOS mutes the track during a call or an alarm */
@@ -448,6 +554,10 @@ const EvoMic=(function(){
       /* the app does not need the microphone for a while: keep the permission, stop the work */
       pause(){appPaused=true;enable(false);if(ctx&&ctx.state==='running'){try{ctx.suspend()}catch(e){}}},
       async resume(){appPaused=false;if(!wanted)return;if(!stream)return void start();enable(true);await ensureLive()},
+      /* two-channel capture (for phase analysis): the constraint is only a request, a phone microphone stays mono. */
+      setChannels(n){const c=n>=2?{ideal:2}:1;if(chWanted()===(c.ideal||c))return;o.constraints=Object.assign({},o.constraints,{channelCount:c});if(wanted&&stream)restart('channels')},
+      get channels(){try{return track().getSettings().channelCount||1}catch(e){return 1}},
+      readStereo(){if(!anL||!anR||!wanted||effPaused()||!ctx||ctx.state!=='running')return null;anL.getFloatTimeDomainData(bufL);anR.getFloatTimeDomainData(bufR);return {l:bufL,r:bufR}},
       read(){if(!an||!wanted||effPaused()||!ctx||ctx.state!=='running')return null;an.getFloatTimeDomainData(buf);return buf},
       subscribe(fn){subs.add(fn);return()=>subs.delete(fn)},
       get state(){return state},
@@ -464,7 +574,7 @@ const EvoMic=(function(){
 })();
 /* ===== src/app/01-core.js ===== */
 /* EvoHertz shell: tiny helpers, preferences, theme, views, toast. (The tuner itself lives in 5x-tune-*.js.) */
-const APP_VER='11',APP_REL='0.1'; /* APP_VER = build (cache) number; APP_REL = the version people see */
+const APP_VER='12',APP_REL='0.1'; /* APP_VER = build (cache) number; APP_REL = the version people see */
 const $=s=>document.querySelector(s);
 const E=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.textContent=h;return e};
 const PREF=(()=>{const o={theme:'dark',lang:'en',meter:'needle'};try{Object.assign(o,JSON.parse(localStorage.getItem('evohertz.prefs')||'{}'))}catch(e){}return o})();
@@ -771,7 +881,7 @@ window.TuneRta=(()=>{
   const box=$('#tnRtaBox'),cv=$('#tnRtaCv'),cx=cv.getContext('2d'),axis=$('#tnRtaX'),root=$('#tnRta');
   const ls=(k,d)=>{try{return localStorage.getItem(k)||d}catch(e){return d}},sv=(k,v)=>{try{localStorage.setItem(k,String(v))}catch(e){}};
   let n=48;{const v=+ls(K.n,0);if(ET.LAYOUTS.includes(v))n=v}
-  let view=ls(K.v,'bars');if(!['bars','curve','sg'].includes(view))view='bars';
+  let view=ls(K.v,'bars');if(!['bars','curve','sg','ph'].includes(view))view='bars';
   let tone=ls(K.t,'mu');if(tone!=='mu'&&tone!=='raw')tone='mu';   /* mu: musical (+4.5 dB per octave, smoothed), raw: as measured */
   let tB=new Float64Array(0);const tR=new Float64Array(ROWS),TILT=4.5;let kerR=null,kerB=null;
   let range=ls(K.r,'80');if(!['60','80','90'].includes(range))range='80';BOT=TOP-+range;
@@ -828,7 +938,7 @@ window.TuneRta=(()=>{
     $('#tnRtaFz').classList.remove('on');
   };
   const refBtn=()=>{const b=$('#tnRtaRef'),has=!!ref;b.classList.toggle('on',has);b.setAttribute('aria-pressed',has);b.textContent=has?'Reference ●':'Reference';b.title=has&&ref.name?ref.name:''};
-  const setView=v=>{view=v;sv(K.v,v);root.dataset.v=v;{const cb=$('#tnCtlBar');if(cb)cb.dataset.v=v}document.querySelectorAll('#tnRtaView button').forEach(x=>x.classList.toggle('on',x.dataset.v===v))};
+  const setView=v=>{view=v;sv(K.v,v);if(typeof TuneMic!=='undefined'&&TuneMic.setChannels)TuneMic.setChannels(v==='ph'?2:1);if(v==='ph')phReset();root.dataset.v=v;{const cb=$('#tnCtlBar');if(cb)cb.dataset.v=v}document.querySelectorAll('#tnRtaView button').forEach(x=>x.classList.toggle('on',x.dataset.v===v))};
   const css=(name,fb)=>getComputedStyle($('#tune')).getPropertyValue(name).trim()||fb;
   const colors=()=>({acc:css('--acc','#f0a04b'),fg:css('--fg','#fff'),mut:css('--mut','#999'),bg:css('--bg','#0b0b0d')});
   const xLog=f=>Math.log(f/LO)/Math.log(HI/LO);
@@ -880,6 +990,41 @@ window.TuneRta=(()=>{
     path(c,dRowsP,W,h0,0);c.strokeStyle=C.fg;c.globalAlpha=.55;c.lineWidth=1*d;c.stroke();c.globalAlpha=1;
     if(ref&&ref.rows){path(c,ref.rows,W,h0,0);c.strokeStyle='#5ad1ff';c.lineWidth=1.6*d;c.setLineDash([5*d,4*d]);c.stroke();c.setLineDash([])}
   };
+
+  /* ---- Phase between input 1 (L) and input 2 (R) ---- */
+  const PHc=ET.createPhase({win:8192,rows:ROWS,lo:LO,hi:HI,tau:1});let phO=null,phMono=false,phT=0;
+  const phReset=()=>{PHc.reset();phO=null;phT=0};
+  const drawPh=(c,W,H,d,C,mb)=>{
+    const h0=H-mb,top=34*d,cohH=Math.round(h0*0.17),pb=h0-cohH-6*d,ph0=top+4*d,pH=pb-ph0,yP=deg=>ph0+pH*(1-(deg+180)/360);
+    const bad=phO&&phO.corr<-0.3;
+    /* correlation meter, −1 … +1 */
+    const mx0=8*d,mw=W-2*mx0,my=10*d,mh=10*d;
+    c.fillStyle='rgba(255,255,255,.08)';c.fillRect(mx0,my,mw,mh);c.fillStyle='rgba(255,255,255,.28)';c.fillRect(mx0+mw/2-d/2,my-3*d,d,mh+6*d);
+    if(phO){const v=phO.corr,x=mx0+mw*(v+1)/2;c.fillStyle=v<-0.3?'#ff5a4d':v<0.3?C.acc:'#58d68d';
+      if(v>=0)c.fillRect(mx0+mw/2,my,x-mx0-mw/2,mh);else c.fillRect(x,my,mx0+mw/2-x,mh)}
+    c.font=(10*d)+'px system-ui,sans-serif';c.fillStyle=C.mut;c.textBaseline='top';c.textAlign='left';c.fillText('−1',mx0,my+mh+3*d);c.textAlign='center';c.fillText(phO?'Corr '+(phO.corr>=0?'+':'−')+Math.abs(phO.corr).toFixed(2)+' · '+(isFinite(phO.delayMs)?'R '+(phO.delayMs>=0?'after':'before')+' L '+Math.abs(phO.delayMs).toFixed(2)+' ms':'no clear delay'):'Correlation',mx0+mw/2,my+mh+3*d);c.textAlign='right';c.fillText('+1',mx0+mw,my+mh+3*d);
+    /* phase grid */
+    c.lineWidth=1;c.textAlign='right';c.textBaseline='middle';
+    for(const g of [180,90,0,-90,-180]){const y=Math.round(yP(g))+0.5;c.strokeStyle=g===0?'rgba(255,255,255,.28)':'rgba(255,255,255,.1)';c.beginPath();c.moveTo(0,y);c.lineTo(W,y);c.stroke();
+      c.fillStyle=C.mut;c.font=(10*d)+'px system-ui,sans-serif';c.fillText((g>0?'+':g<0?'−':'')+Math.abs(g)+'°',W-3*d,Math.max(ph0+6*d,Math.min(pb-6*d,y+(g===180?7*d:g===-180?-7*d:-7*d))))}
+    fgrid(c,W,h0,d,C,0,true);
+    if(!phO){c.fillStyle=C.mut;c.font=(13*d)+'px system-ui,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('Waiting for the signal…',W/2,(ph0+pb)/2);return}
+    /* the phase trace: bright where the two channels agree (coherence), faint where the number means nothing */
+    const X=i=>W*i/(ROWS-1);
+    c.lineWidth=2.2*d;c.lineCap='round';
+    for(let i=1;i<ROWS;i++){const a=phO.phase[i-1],b=phO.phase[i],co=Math.min(phO.coh[i-1],phO.coh[i]);
+      if(Math.abs(b-a)>180)continue;   /* skip the wrap at ±180 */
+      c.globalAlpha=Math.max(0.05,Math.min(1,(co-0.15)/0.7));c.strokeStyle=Math.abs(b)>135?'#ff5a4d':C.acc;
+      c.beginPath();c.moveTo(X(i-1),yP(a));c.lineTo(X(i),yP(b));c.stroke()}
+    c.globalAlpha=1;
+    /* coherence strip */
+    const cy=pb+6*d;c.fillStyle='rgba(255,255,255,.05)';c.fillRect(0,cy,W,cohH);
+    const cg=c.createLinearGradient(0,cy+cohH,0,cy);cg.addColorStop(0,'rgba(90,209,255,.15)');cg.addColorStop(1,'rgba(90,209,255,.65)');c.fillStyle=cg;
+    c.beginPath();c.moveTo(0,cy+cohH);for(let i=0;i<ROWS;i++)c.lineTo(X(i),cy+cohH*(1-phO.coh[i]));c.lineTo(W,cy+cohH);c.closePath();c.fill();
+    c.fillStyle=C.mut;c.font=(10*d)+'px system-ui,sans-serif';c.textAlign='left';c.textBaseline='top';c.fillText('Coherence',4*d,cy+2*d);
+    if(phMono||bad){c.textAlign='center';c.textBaseline='middle';c.font='600 '+(13*d)+'px system-ui,sans-serif';c.fillStyle=bad?'#ff5a4d':C.acc;
+      c.fillText(phMono?'One channel only: connect a 2-channel input':'Out of phase: check polarity or cables',W/2,ph0+16*d)}
+  };
   /* ---- Spectrogram ---- */
   const drawSg=(c,W,H,d,C,mb,frac)=>{
     const h0=H-mb,left=30*d,cw2=(W-left)/(COLS-1);
@@ -907,6 +1052,7 @@ window.TuneRta=(()=>{
     cx.clearRect(0,0,W,H);
     if(view==='bars')drawBars(cx,W,H,d,C,0);
     else if(view==='curve')drawCurve(cx,W,H,d,C,16*d);
+    else if(view==='ph')drawPh(cx,W,H,d,C,16*d);
     else drawSg(cx,W,H,d,C,16*d,R.frozen?0:Math.max(0,Math.min(1,(now-tCol)/TICK)));
   };
   const bandIndex=f=>{for(let i=0;i<n;i++)if(f>=lay.lo[i]&&f<lay.hi[i])return i;return -1};
@@ -920,6 +1066,10 @@ window.TuneRta=(()=>{
   };
   const frame=(now,b,sr)=>{
     if(!on)return;
+    if(view==='ph'){
+      if(now-phT>=TICK){phT=now;const st=TuneMic.readStereo&&TuneMic.readStereo();phMono=!st||TuneMic.channels<2;
+        if(st){const o=PHc.push(st.l,st.r,sr,TICK);if(o)phO={phase:Float64Array.from(o.phase),coh:Float64Array.from(o.coh),corr:o.corr,delayMs:o.delayMs}}}
+      render(now);return}
     if(!R.frozen&&now-tFrame>=TICK){
       tFrame=now;
       const off=b.length-WIN;
@@ -950,11 +1100,11 @@ window.TuneRta=(()=>{
     c.save();c.translate(P,HD);c.beginPath();c.rect(0,0,PW,PH);c.clip();
     c.fillStyle='rgba(255,255,255,.035)';c.fillRect(0,0,PW,PH);
     const d=2.6;
-    if(view==='bars')drawBars(c,PW,PH,d,C,mb);else if(view==='curve')drawCurve(c,PW,PH,d,C,mb);else drawSg(c,PW,PH,d,C,mb,0);
+    if(view==='bars')drawBars(c,PW,PH,d,C,mb);else if(view==='curve')drawCurve(c,PW,PH,d,C,mb);else if(view==='ph')drawPh(c,PW,PH,d,C,mb);else drawSg(c,PW,PH,d,C,mb,0);
     c.restore();
     c.fillStyle=C.mut;c.font='24px system-ui,sans-serif';c.textBaseline='top';c.fillText('Levels in dB, 0 = full-scale sine. The phone microphone is not calibrated: use it to compare.',P,HD+PH+18);
     const blob=await new Promise(r=>cs.toBlob(r,'image/png'));if(!blob)return false;
-    const name='evohertz-'+(view==='sg'?'spectrogram':'spectrum')+'-'+stamp.replace(/[ :]/g,m=>m===' '?'_':'')+'.png',file=new File([blob],name,{type:'image/png'});
+    const name='evohertz-'+(view==='sg'?'spectrogram':view==='ph'?'phase':'spectrum')+'-'+stamp.replace(/[ :]/g,m=>m===' '?'_':'')+'.png',file=new File([blob],name,{type:'image/png'});
     try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'EvoHertz'});return true}}catch(e){if(e&&e.name==='AbortError')return true}
     const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);return true;
   };

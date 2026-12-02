@@ -11,7 +11,7 @@ window.TuneRta=(()=>{
   const box=$('#tnRtaBox'),cv=$('#tnRtaCv'),cx=cv.getContext('2d'),axis=$('#tnRtaX'),root=$('#tnRta');
   const ls=(k,d)=>{try{return localStorage.getItem(k)||d}catch(e){return d}},sv=(k,v)=>{try{localStorage.setItem(k,String(v))}catch(e){}};
   let n=48;{const v=+ls(K.n,0);if(ET.LAYOUTS.includes(v))n=v}
-  let view=ls(K.v,'bars');if(!['bars','curve','sg'].includes(view))view='bars';
+  let view=ls(K.v,'bars');if(!['bars','curve','sg','ph'].includes(view))view='bars';
   let tone=ls(K.t,'mu');if(tone!=='mu'&&tone!=='raw')tone='mu';   /* mu: musical (+4.5 dB per octave, smoothed), raw: as measured */
   let tB=new Float64Array(0);const tR=new Float64Array(ROWS),TILT=4.5;let kerR=null,kerB=null;
   let range=ls(K.r,'80');if(!['60','80','90'].includes(range))range='80';BOT=TOP-+range;
@@ -68,7 +68,7 @@ window.TuneRta=(()=>{
     $('#tnRtaFz').classList.remove('on');
   };
   const refBtn=()=>{const b=$('#tnRtaRef'),has=!!ref;b.classList.toggle('on',has);b.setAttribute('aria-pressed',has);b.textContent=has?'Reference ●':'Reference';b.title=has&&ref.name?ref.name:''};
-  const setView=v=>{view=v;sv(K.v,v);root.dataset.v=v;{const cb=$('#tnCtlBar');if(cb)cb.dataset.v=v}document.querySelectorAll('#tnRtaView button').forEach(x=>x.classList.toggle('on',x.dataset.v===v))};
+  const setView=v=>{view=v;sv(K.v,v);if(typeof TuneMic!=='undefined'&&TuneMic.setChannels)TuneMic.setChannels(v==='ph'?2:1);if(v==='ph')phReset();root.dataset.v=v;{const cb=$('#tnCtlBar');if(cb)cb.dataset.v=v}document.querySelectorAll('#tnRtaView button').forEach(x=>x.classList.toggle('on',x.dataset.v===v))};
   const css=(name,fb)=>getComputedStyle($('#tune')).getPropertyValue(name).trim()||fb;
   const colors=()=>({acc:css('--acc','#f0a04b'),fg:css('--fg','#fff'),mut:css('--mut','#999'),bg:css('--bg','#0b0b0d')});
   const xLog=f=>Math.log(f/LO)/Math.log(HI/LO);
@@ -120,6 +120,41 @@ window.TuneRta=(()=>{
     path(c,dRowsP,W,h0,0);c.strokeStyle=C.fg;c.globalAlpha=.55;c.lineWidth=1*d;c.stroke();c.globalAlpha=1;
     if(ref&&ref.rows){path(c,ref.rows,W,h0,0);c.strokeStyle='#5ad1ff';c.lineWidth=1.6*d;c.setLineDash([5*d,4*d]);c.stroke();c.setLineDash([])}
   };
+
+  /* ---- Phase between input 1 (L) and input 2 (R) ---- */
+  const PHc=ET.createPhase({win:8192,rows:ROWS,lo:LO,hi:HI,tau:1});let phO=null,phMono=false,phT=0;
+  const phReset=()=>{PHc.reset();phO=null;phT=0};
+  const drawPh=(c,W,H,d,C,mb)=>{
+    const h0=H-mb,top=34*d,cohH=Math.round(h0*0.17),pb=h0-cohH-6*d,ph0=top+4*d,pH=pb-ph0,yP=deg=>ph0+pH*(1-(deg+180)/360);
+    const bad=phO&&phO.corr<-0.3;
+    /* correlation meter, −1 … +1 */
+    const mx0=8*d,mw=W-2*mx0,my=10*d,mh=10*d;
+    c.fillStyle='rgba(255,255,255,.08)';c.fillRect(mx0,my,mw,mh);c.fillStyle='rgba(255,255,255,.28)';c.fillRect(mx0+mw/2-d/2,my-3*d,d,mh+6*d);
+    if(phO){const v=phO.corr,x=mx0+mw*(v+1)/2;c.fillStyle=v<-0.3?'#ff5a4d':v<0.3?C.acc:'#58d68d';
+      if(v>=0)c.fillRect(mx0+mw/2,my,x-mx0-mw/2,mh);else c.fillRect(x,my,mx0+mw/2-x,mh)}
+    c.font=(10*d)+'px system-ui,sans-serif';c.fillStyle=C.mut;c.textBaseline='top';c.textAlign='left';c.fillText('−1',mx0,my+mh+3*d);c.textAlign='center';c.fillText(phO?'Corr '+(phO.corr>=0?'+':'−')+Math.abs(phO.corr).toFixed(2)+' · '+(isFinite(phO.delayMs)?'R '+(phO.delayMs>=0?'after':'before')+' L '+Math.abs(phO.delayMs).toFixed(2)+' ms':'no clear delay'):'Correlation',mx0+mw/2,my+mh+3*d);c.textAlign='right';c.fillText('+1',mx0+mw,my+mh+3*d);
+    /* phase grid */
+    c.lineWidth=1;c.textAlign='right';c.textBaseline='middle';
+    for(const g of [180,90,0,-90,-180]){const y=Math.round(yP(g))+0.5;c.strokeStyle=g===0?'rgba(255,255,255,.28)':'rgba(255,255,255,.1)';c.beginPath();c.moveTo(0,y);c.lineTo(W,y);c.stroke();
+      c.fillStyle=C.mut;c.font=(10*d)+'px system-ui,sans-serif';c.fillText((g>0?'+':g<0?'−':'')+Math.abs(g)+'°',W-3*d,Math.max(ph0+6*d,Math.min(pb-6*d,y+(g===180?7*d:g===-180?-7*d:-7*d))))}
+    fgrid(c,W,h0,d,C,0,true);
+    if(!phO){c.fillStyle=C.mut;c.font=(13*d)+'px system-ui,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('Waiting for the signal…',W/2,(ph0+pb)/2);return}
+    /* the phase trace: bright where the two channels agree (coherence), faint where the number means nothing */
+    const X=i=>W*i/(ROWS-1);
+    c.lineWidth=2.2*d;c.lineCap='round';
+    for(let i=1;i<ROWS;i++){const a=phO.phase[i-1],b=phO.phase[i],co=Math.min(phO.coh[i-1],phO.coh[i]);
+      if(Math.abs(b-a)>180)continue;   /* skip the wrap at ±180 */
+      c.globalAlpha=Math.max(0.05,Math.min(1,(co-0.15)/0.7));c.strokeStyle=Math.abs(b)>135?'#ff5a4d':C.acc;
+      c.beginPath();c.moveTo(X(i-1),yP(a));c.lineTo(X(i),yP(b));c.stroke()}
+    c.globalAlpha=1;
+    /* coherence strip */
+    const cy=pb+6*d;c.fillStyle='rgba(255,255,255,.05)';c.fillRect(0,cy,W,cohH);
+    const cg=c.createLinearGradient(0,cy+cohH,0,cy);cg.addColorStop(0,'rgba(90,209,255,.15)');cg.addColorStop(1,'rgba(90,209,255,.65)');c.fillStyle=cg;
+    c.beginPath();c.moveTo(0,cy+cohH);for(let i=0;i<ROWS;i++)c.lineTo(X(i),cy+cohH*(1-phO.coh[i]));c.lineTo(W,cy+cohH);c.closePath();c.fill();
+    c.fillStyle=C.mut;c.font=(10*d)+'px system-ui,sans-serif';c.textAlign='left';c.textBaseline='top';c.fillText('Coherence',4*d,cy+2*d);
+    if(phMono||bad){c.textAlign='center';c.textBaseline='middle';c.font='600 '+(13*d)+'px system-ui,sans-serif';c.fillStyle=bad?'#ff5a4d':C.acc;
+      c.fillText(phMono?'One channel only: connect a 2-channel input':'Out of phase: check polarity or cables',W/2,ph0+16*d)}
+  };
   /* ---- Spectrogram ---- */
   const drawSg=(c,W,H,d,C,mb,frac)=>{
     const h0=H-mb,left=30*d,cw2=(W-left)/(COLS-1);
@@ -147,6 +182,7 @@ window.TuneRta=(()=>{
     cx.clearRect(0,0,W,H);
     if(view==='bars')drawBars(cx,W,H,d,C,0);
     else if(view==='curve')drawCurve(cx,W,H,d,C,16*d);
+    else if(view==='ph')drawPh(cx,W,H,d,C,16*d);
     else drawSg(cx,W,H,d,C,16*d,R.frozen?0:Math.max(0,Math.min(1,(now-tCol)/TICK)));
   };
   const bandIndex=f=>{for(let i=0;i<n;i++)if(f>=lay.lo[i]&&f<lay.hi[i])return i;return -1};
@@ -160,6 +196,10 @@ window.TuneRta=(()=>{
   };
   const frame=(now,b,sr)=>{
     if(!on)return;
+    if(view==='ph'){
+      if(now-phT>=TICK){phT=now;const st=TuneMic.readStereo&&TuneMic.readStereo();phMono=!st||TuneMic.channels<2;
+        if(st){const o=PHc.push(st.l,st.r,sr,TICK);if(o)phO={phase:Float64Array.from(o.phase),coh:Float64Array.from(o.coh),corr:o.corr,delayMs:o.delayMs}}}
+      render(now);return}
     if(!R.frozen&&now-tFrame>=TICK){
       tFrame=now;
       const off=b.length-WIN;
@@ -190,11 +230,11 @@ window.TuneRta=(()=>{
     c.save();c.translate(P,HD);c.beginPath();c.rect(0,0,PW,PH);c.clip();
     c.fillStyle='rgba(255,255,255,.035)';c.fillRect(0,0,PW,PH);
     const d=2.6;
-    if(view==='bars')drawBars(c,PW,PH,d,C,mb);else if(view==='curve')drawCurve(c,PW,PH,d,C,mb);else drawSg(c,PW,PH,d,C,mb,0);
+    if(view==='bars')drawBars(c,PW,PH,d,C,mb);else if(view==='curve')drawCurve(c,PW,PH,d,C,mb);else if(view==='ph')drawPh(c,PW,PH,d,C,mb);else drawSg(c,PW,PH,d,C,mb,0);
     c.restore();
     c.fillStyle=C.mut;c.font='24px system-ui,sans-serif';c.textBaseline='top';c.fillText('Levels in dB, 0 = full-scale sine. The phone microphone is not calibrated: use it to compare.',P,HD+PH+18);
     const blob=await new Promise(r=>cs.toBlob(r,'image/png'));if(!blob)return false;
-    const name='evohertz-'+(view==='sg'?'spectrogram':'spectrum')+'-'+stamp.replace(/[ :]/g,m=>m===' '?'_':'')+'.png',file=new File([blob],name,{type:'image/png'});
+    const name='evohertz-'+(view==='sg'?'spectrogram':view==='ph'?'phase':'spectrum')+'-'+stamp.replace(/[ :]/g,m=>m===' '?'_':'')+'.png',file=new File([blob],name,{type:'image/png'});
     try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'EvoHertz'});return true}}catch(e){if(e&&e.name==='AbortError')return true}
     const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);return true;
   };

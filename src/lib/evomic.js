@@ -28,10 +28,11 @@ const EvoMic=(function(){
       maxDeadRestarts:3,     /* then report 'silent' and stop restarting (a real silent room never gives exact zeros for long) */
       onState:null
     },opts);
-    let ctx=null,stream=null,an=null,buf=null,src=null,wl=null;
+    let ctx=null,stream=null,an=null,buf=null,src=null,wl=null,anL=null,anR=null,bufL=null,bufR=null,split=null;
     let wanted=false,state='idle',appPaused=false,hidden=false,starting=null,retryT=0,retries=0,watchT=0,zeroMs=0,deadRestarts=0,lastCT=-1,stallMs=0;
     const subs=new Set(),G=()=>globalThis;
     const set=(s,why)=>{if(s===state)return;state=s;subs.forEach(f=>{try{f(s,why)}catch(e){}});if(o.onState){try{o.onState(s,why)}catch(e){}}};
+    const chWanted=()=>{const c=o.constraints.channelCount;return (c&&c.ideal)||c||1};
     const track=()=>stream&&stream.getAudioTracks&&stream.getAudioTracks()[0]||null;
     const trackOk=()=>{const t=track();return !!t&&t.readyState==='live'};
     const effPaused=()=>appPaused||hidden;
@@ -41,7 +42,8 @@ const EvoMic=(function(){
       t.forEach(x=>{x.onended=x.onmute=x.onunmute=null;try{x.stop()}catch(e){}});
       try{src&&src.disconnect()}catch(e){}
       if(ctx){ctx.onstatechange=null;try{ctx.close()}catch(e){}}
-      ctx=stream=an=buf=src=null;zeroMs=0;stallMs=0;lastCT=-1}
+      try{split&&split.disconnect()}catch(e){}
+      ctx=stream=an=buf=src=anL=anR=bufL=bufR=split=null;zeroMs=0;stallMs=0;lastCT=-1}
     async function gum(c){return G().navigator.mediaDevices.getUserMedia(c)}
     /* Which input is the best one: a connected USB / wired interface wins over the phone's own microphone. Bluetooth headsets are left alone (their microphone is poor). */
     const BUILTIN=/iphone|ipad|built[- ]?in|internal|speakerphone|earpiece|microphone array|front|back|rear|bottom|top/i,BT=/bluetooth|airpods|hands[- ]?free|headset hf/i;
@@ -68,6 +70,8 @@ const EvoMic=(function(){
       try{ctx=rate?new AC({latencyHint:o.latencyHint,sampleRate:rate}):new AC({latencyHint:o.latencyHint})}catch(e){ctx=new AC({latencyHint:o.latencyHint})}
       src=ctx.createMediaStreamSource(stream);
       an=ctx.createAnalyser();an.fftSize=o.fftSize;an.smoothingTimeConstant=o.smoothing;src.connect(an);buf=new Float32Array(an.fftSize);
+      if(chWanted()>=2){split=ctx.createChannelSplitter(2);src.connect(split);anL=ctx.createAnalyser();anR=ctx.createAnalyser();
+        anL.fftSize=anR.fftSize=o.fftSize;anL.smoothingTimeConstant=anR.smoothingTimeConstant=0;split.connect(anL,0);split.connect(anR,1);bufL=new Float32Array(o.fftSize);bufR=new Float32Array(o.fftSize)}
       const t=track();
       t.onended=()=>{if(wanted)restart('track-ended')};
       t.onmute=()=>{if(wanted)set('recovering','muted')};          /* iOS mutes the track during a call or an alarm */
@@ -154,6 +158,10 @@ const EvoMic=(function(){
       /* the app does not need the microphone for a while: keep the permission, stop the work */
       pause(){appPaused=true;enable(false);if(ctx&&ctx.state==='running'){try{ctx.suspend()}catch(e){}}},
       async resume(){appPaused=false;if(!wanted)return;if(!stream)return void start();enable(true);await ensureLive()},
+      /* two-channel capture (for phase analysis): the constraint is only a request, a phone microphone stays mono. */
+      setChannels(n){const c=n>=2?{ideal:2}:1;if(chWanted()===(c.ideal||c))return;o.constraints=Object.assign({},o.constraints,{channelCount:c});if(wanted&&stream)restart('channels')},
+      get channels(){try{return track().getSettings().channelCount||1}catch(e){return 1}},
+      readStereo(){if(!anL||!anR||!wanted||effPaused()||!ctx||ctx.state!=='running')return null;anL.getFloatTimeDomainData(bufL);anR.getFloatTimeDomainData(bufR);return {l:bufL,r:bufR}},
       read(){if(!an||!wanted||effPaused()||!ctx||ctx.state!=='running')return null;an.getFloatTimeDomainData(buf);return buf},
       subscribe(fn){subs.add(fn);return()=>subs.delete(fn)},
       get state(){return state},
