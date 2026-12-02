@@ -25,3 +25,9 @@ npx wrangler dev     # http://localhost:8787
 ## Deploy (Cloudflare Workers)
 
 `npm run deploy` (build lalu `wrangler deploy`). Naikkan `APP_VER` di `src/app/01-core.js` setiap rilis.
+
+## Android
+
+`.github/workflows/android-apk.yml` wraps `www/` with Capacitor and builds `EvoHertz.apk` on every push to `main`.
+The newest file is the release `android-latest`. The APK holds a copy of the app, so a new APK has to be installed to get new changes.
+Set the repo secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD` once, so that every build uses the same key and installs over the old one.

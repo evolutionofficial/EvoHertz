@@ -1,0 +1,7 @@
+{
+  "appId": "com.evolutiondigital.evohertz",
+  "appName": "EvoHertz",
+  "webDir": "www",
+  "backgroundColor": "#15110e",
+  "android": { "allowMixedContent": false }
+}
