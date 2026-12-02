@@ -19,7 +19,7 @@
   $('#tnSpM').onclick=e=>{const b=e.target.closest('button');if(!b)return;SP.mode=b.dataset.s;spSave();spDraw()};
   $('#tnSpC').onclick=e=>{const b=e.target.closest('button');if(!b)return;const pc=+b.dataset.pc;SP.custom[pc]=SP.custom[pc]==='b'?'#':'b';SP.mode='custom';spSave();spDraw()};
   spDraw();
-  const msg=t=>{const e=$('#tnMsg');if(e.textContent!==t)e.textContent=t;e.classList.toggle('ok',t==='Listening…')};
+  const msg=t=>{const e=$('#tnMsg');if(e.textContent!==t)e.textContent=t;e.classList.toggle('ok',t.startsWith('Listening…'))};
   /* Spectrum or Level: the switch at the top of each. The choice is remembered. */
   /* Portrait: one meter at a time, chosen with the switch (saved). Landscape: all three on one page (spectrum, level, VU), the controls in a thin bar at the bottom. */
   let base='rta',mode='rta',raf=0,paused=false,wasR=false,wasS=false;
@@ -53,7 +53,7 @@
   };
   /* The microphone starts by itself. If the browser blocks it, tapping the screen tries again. iOS also needs a touch before audio may run. */
   const MIC_MSG={recovering:'Reconnecting the microphone…',blocked:'Microphone is blocked. Allow it in the browser or iOS Settings, then tap the screen.',nodevice:'No microphone found. Plug one in, or tap the screen to retry.',unsupported:'This browser has no microphone access.',silent:'The microphone sends no sound. Make sure nothing covers it.'};
-  TuneMic.subscribe(s=>{if(s==='live')msg('Listening…');else if(MIC_MSG[s])msg(MIC_MSG[s])});
+  TuneMic.subscribe(s=>{if(s==='live')msg('Listening…'+(TuneMic.deviceLabel?' · '+TuneMic.deviceLabel:''));else if(MIC_MSG[s])msg(MIC_MSG[s])});
   const begin=async()=>{await TuneMic.start();if(!raf)tick()};
   $('#tnLib').onclick=()=>settingsOpen();
   begin();
