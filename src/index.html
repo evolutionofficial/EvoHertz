@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#15110e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="EvoHertz">
+<meta name="apple-mobile-web-app-status-bar-style" content="black"><!-- v27: solid status bar (was black-translucent, which let iOS draw a blur strip over the top of the page). Revert to black-translucent to undo. -->
+<meta name="description" content="EvoHertz: a spectrum analyser and sound level meter for musicians, using the microphone. Works offline.">
+<title>EvoHertz</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:wght@400;600;800&family=Instrument+Serif:ital@0;1&display=swap">
+<script>/* v179: Lite mode flag before first paint */try{if(JSON.parse(localStorage.getItem('evo.prefs')||'{}').lite)document.documentElement.dataset.lite='1'}catch(e){}</script>
+<style>
+/*@APP_CSS@*/
+</style>
+</head>
+<body>
+
+<section id="tune" class="v" data-mode="rta">
+  <div class="hd"><h1><span class="wm"><span>Evo<i>Hertz</i></span><small class="by">Evolution Digital Studio</small></span></h1><button class="ic" id="tnRel" type="button" aria-label="Reload app" title="Reload app">↻</button><button class="ic" id="tnLib" type="button" aria-label="Settings">☰</button></div>
+  <div id="tnBody">
+    <div id="tnRta">
+      <div class="dSeg mtSw" role="group" aria-label="Meter type"><button data-go="rta" type="button" class="on">Spectrum</button><button data-go="spl" type="button">Level</button></div>
+      <div id="tnRtaPk" aria-live="off"><small>Peak</small><b id="tnRtaF">–</b><span id="tnRtaN"></span></div>
+      <div class="dSeg" id="tnRtaView" role="group" aria-label="View"><button data-v="bars" type="button">Bars</button><button data-v="curve" type="button">Curve</button><button data-v="sg" type="button">Spectrogram</button></div>
+      <div id="tnRtaBox" aria-hidden="true"><canvas id="tnRtaCv"></canvas></div>
+      <div id="tnRtaX" aria-hidden="true"></div>
+      <div class="dSeg" id="tnRtaSeg" role="group" aria-label="Number of bands"><button data-n="31" type="button">31</button><button data-n="48" type="button">48</button><button data-n="60" type="button">60</button></div>
+      <div class="dSeg" id="tnRtaTn" role="group" aria-label="Display"><button data-t="mu" type="button">Musical</button><button data-t="raw" type="button">Measured</button></div>
+      <div class="dSeg" id="tnRtaSp" role="group" aria-label="Speed"><button data-s="slow" type="button">Slow</button><button data-s="med" type="button">Medium</button><button data-s="fast" type="button">Fast</button></div>
+      <div class="dBtns2"><button id="tnRtaFz" class="pill alt" type="button" aria-pressed="false">Freeze</button><button id="tnRtaRs" class="pill alt" type="button">Reset peaks</button></div>
+      <div class="dBtns2"><button id="tnRtaRef" class="pill alt" type="button" aria-pressed="false">Reference</button><button id="tnRtaSnap" class="pill alt" type="button">Save preset</button></div>
+      <div id="tnRtaHint">The phone microphone is not calibrated. Use it to compare, and to find the frequency that sticks out.</div>
+    </div>
+    <div id="tnSpl">
+      <div class="dSeg mtSw" role="group" aria-label="Meter type"><button data-go="rta" type="button">Spectrum</button><button data-go="spl" type="button" class="on">Level</button></div>
+      <div class="dSeg" id="tnSplMt" role="group" aria-label="Meter"><button data-mt="db" type="button" class="on">dB SPL</button><button data-mt="vu" type="button">VU</button></div>
+      <div id="tnSplVu"><div id="tnVuBox"><canvas id="tnVuCv" aria-hidden="true"></canvas></div><div id="tnVuRead"><b id="tnVuN">–</b><span>VU</span><small id="tnVuPk">Peak –</small></div><div class="dSeg" id="tnVuRef" role="group" aria-label="0 VU level"><button data-r="-20" type="button">−20</button><button data-r="-18" type="button">−18</button><button data-r="-14" type="button">−14</button></div><div id="tnVuHint">0 VU = a steady tone at the chosen dBFS. Reads the signal level into the phone, not sound pressure.</div></div>
+      <div id="tnSplTop"><b id="tnSplDb">–</b><span id="tnSplU">dB(A)</span></div>
+      <div id="tnSplSub"><span id="tnSplT">Fast</span><span id="tnSplCal">Not calibrated</span></div>
+      <div id="tnSplBar" aria-hidden="true"><i></i><u></u></div>
+      <canvas id="tnSplCv" aria-hidden="true"></canvas>
+      <div id="tnSplStats"><div><small>Leq</small><b id="tnSplLeq">–</b></div><div><small>Max</small><b id="tnSplMax">–</b></div><div><small>Min</small><b id="tnSplMin">–</b></div><div><small>Peak</small><b id="tnSplPk">–</b></div></div>
+      <div id="tnSplWarn" role="status"></div>
+      <div class="dBtns2"><div class="dSeg" id="tnSplW" role="group" aria-label="Weighting"><button data-w="A" type="button">A</button><button data-w="C" type="button">C</button><button data-w="Z" type="button">Z</button></div><div class="dSeg" id="tnSplTm" role="group" aria-label="Response"><button data-t="F" type="button">Fast</button><button data-t="S" type="button">Slow</button></div></div>
+      <div class="dBtns2"><button id="tnSplRs" class="pill alt" type="button">Reset</button><button id="tnSplCb" class="pill alt" type="button" aria-haspopup="dialog">Calibrate</button></div>
+    </div>
+    <div id="tnMsg">Starting the microphone…</div>
+  </div>
+  <div id="tnBar"><button id="tnSpB" class="pill alt" type="button" aria-haspopup="dialog">C♯/D♭</button><label id="tnRefL">A4 <select id="tnRef"><option>432</option><option selected>440</option><option>442</option></select> Hz</label></div>
+  <div id="tnSplBg" class="shBg" hidden></div>
+  <div id="tnSplSh" class="sh" role="dialog" aria-label="Calibrate the level meter" hidden>
+    <h3>Calibrate</h3>
+    <div class="prNote">Hold a reference sound level meter next to the phone (or play a 94 dB calibrator tone), then enter what that meter reads. Use the same weighting on both. Phone microphones differ, so this is what makes the number mean something.</div>
+    <div class="splCb"><button id="tnSplDn" type="button" aria-label="Lower">−</button><b id="tnSplRef">94.0</b><button id="tnSplUp" type="button" aria-label="Higher">+</button></div>
+    <button id="tnSplSet" class="pill" type="button">Set reading to this</button>
+    <button id="tnSplDef" class="pill alt" type="button">Back to the default</button>
+    <button id="tnSplX" class="pill alt" type="button">Done</button>
+  </div>
+  <div id="tnSpBg" hidden></div>
+  <div id="tnSp" role="dialog" aria-label="Accidentals" hidden>
+    <h3>Accidentals</h3>
+    <div class="tnSpM" id="tnSpM"><button data-s="sharp" type="button">Sharps<small>C# D# F# G# A#</small></button><button data-s="flat" type="button">Flats<small>Db Eb Gb Ab Bb</small></button><button data-s="custom" type="button">Custom<small>choose each</small></button></div>
+    <div class="tnSpC" id="tnSpC"></div>
+    <div class="tnSpP" id="tnSpP"></div>
+    <button id="tnSpX" class="pill" type="button">Done</button>
+  </div>
+</section>
+
+<section id="settings" class="v">
+  <div class="hd"><button class="ic" id="stX" aria-label="Back">‹</button><h1 style="font-size:24px">Settings</h1></div>
+  <div id="setbody" class="sbody"></div>
+</section>
+
+<section id="acct" class="v">
+  <div class="hd"><button class="ic" id="acX" aria-label="Back">‹</button><h1 style="font-size:24px">Account</h1></div>
+  <div id="acctbody" class="sbody"></div>
+</section>
+
+<section id="doc" class="v">
+  <div class="hd"><button class="ic" id="dcX" aria-label="Back">‹</button><h1 style="font-size:24px" id="doctitle"></h1></div>
+  <div id="docbody" class="sbody doc"></div>
+</section>
+
+<section id="welcome" class="v"><div class="wc"><svg class="lg" viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="etgw" gradientUnits="userSpaceOnUse" x1="6" y1="4" x2="34" y2="36"><stop offset="0" stop-color="#ffbe6b"/><stop offset="1" stop-color="#e8812a"/></linearGradient></defs><rect width="40" height="40" rx="11" fill="#15110e"/><rect x=".6" y=".6" width="38.8" height="38.8" rx="10.4" fill="none" stroke="#f0a04b" stroke-opacity=".28" stroke-width="1.2"/><g fill="none" stroke="url(#etgw)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M14 7v11a6 6 0 0 0 12 0V7"/><path d="M20 24v9"/></g><g fill="none" stroke="url(#etgw)" stroke-width="1.6" stroke-linecap="round" opacity=".7"><path d="M8.5 11.5c-1.2 2-1.2 4.5 0 6.5"/><path d="M31.5 11.5c1.2 2 1.2 4.5 0 6.5"/></g></svg><h2>Evo<i>Hertz</i></h2>
+  <div id="wstep1"><p class="sub">See and measure every frequency.</p><button class="gbtn" id="wgbtn" type="button"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg><span>Continue with Google</span></button><div class="err" id="werr" role="alert"></div><p class="priv">We only use your name and email to set up your Evo account. Your Google password is never shared with EvoHertz.</p><button class="wguest" id="wguest" type="button">Continue as guest</button><p class="priv">The tuner works fully without an account.</p><p class="legal-ok">By continuing you agree to the <button type="button" class="lnk lg-t">Terms of Service</button> and <button type="button" class="lnk lg-p">Privacy Policy</button>.</p></div>
+  <div id="wstep3" hidden><p class="sub">Signing you in…</p></div>
+</div></section>
+<div id="note" role="status" aria-live="polite"></div>
+
+<script src="config.js"></script>
+<script src="legal.js"></script>
+<script src="app.js"></script>
+<script>if('serviceWorker' in navigator&&location.protocol.startsWith('http'))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
+</body>
+</html>
