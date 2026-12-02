@@ -1,4 +1,4 @@
-const V='evohertz-app-1-1bef7138',F='evohertz-fonts';
+const V='evohertz-app-2-9da32015',F='evohertz-fonts';
 const SHELL=['./','app.js','manifest.webmanifest','config.js','legal.js','vendor/supabase.js','icon-192.png','icon-512.png','apple-touch-icon.png'];
 /* v167: Safari refuses a page the service worker answers with a redirected response ("Response served by service worker has
    redirections"). The host redirects /index.html to /, so the shell is cached as ./ only, and any redirected response is rebuilt. */
