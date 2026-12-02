@@ -3,6 +3,7 @@
 Analyzer spektrum dan pengukur level suara untuk musisi, dari Evolution Digital Studio. PWA yang mendengarkan lewat mikrofon.
 
 - **Spectrum**: Bars, Curve dan Spectrogram; 31/48/60 band, 20 Hz sampai 20 kHz; tampilan Musical (tilt +4,5 dB/oktaf, diperhalus) atau Measured; kecepatan Slow/Medium/Fast; Freeze, puncak, preset referensi (simpan spektrum rata-rata, muat sebagai garis biru) dan gambar snapshot.
+- **Phase**: fase per frekuensi antara input 1 dan 2, coherence, delay, dan meter korelasi dengan nol di tengah (kanan = in phase, kiri = out of phase) dengan feather dan peak-hold cap.
 - **Level**: dB SPL (bobot A/C/Z, Fast/Slow, Leq, Max, Min, Peak, riwayat 60 detik, kalibrasi) dan VU meter.
 - **Performa**: Auto / Standard / Low-end (analisis lebih ringan di HP lemah, tampilan tetap sama).
 - **Akun**: Evo account (Google) atau tamu; Supabase yang sama dengan app Evo lain (`www/config.js`).
