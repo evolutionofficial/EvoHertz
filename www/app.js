@@ -1033,18 +1033,18 @@ window.TuneRta=(()=>{
     const h0=H-mb,top=40*d,cohH=Math.round(h0*0.17),pb=h0-cohH-6*d,ph0=top+4*d,pH=pb-ph0,yP=deg=>ph0+pH*(1-(deg+180)/360);
     const bad=phO&&phO.corr<-0.3;
     /* correlation meter, centre = 0: right = in phase (+1), left = out of phase (−1). Bar, feather and peak-hold caps: src/core/corrmeter.js */
-    const mx0=8*d,mw=W-2*mx0,my=8*d,mh=14*d,mcx=mx0+mw/2,X=v=>mcx+v*mw/2,col=v=>v<-0.3?'#ff5a4d':v<0.3?C.acc:'#58d68d';
+    const mx0=8*d,mw=W-2*mx0,my=8*d,mh=14*d,mcx=mx0+mw/2,MX=v=>mcx+v*mw/2,col=v=>v<-0.3?'#ff5a4d':v<0.3?C.acc:'#58d68d';
     c.fillStyle='rgba(255,255,255,.07)';c.fillRect(mx0,my,mw,mh);
     c.fillStyle='rgba(255,90,77,.07)';c.fillRect(mx0,my,mw/2,mh);c.fillStyle='rgba(88,214,141,.07)';c.fillRect(mcx,my,mw/2,mh);
-    c.fillStyle='rgba(255,255,255,.18)';for(const v of [-0.5,0.5])c.fillRect(X(v)-d/2,my+mh*0.2,d,mh*0.6);
+    c.fillStyle='rgba(255,255,255,.18)';for(const v of [-0.5,0.5])c.fillRect(MX(v)-d/2,my+mh*0.2,d,mh*0.6);
     c.fillStyle='rgba(255,255,255,.35)';c.fillRect(mcx-0.75*d,my-3*d,1.5*d,mh+6*d);
-    const S=cmS,bc=col(S.bar),fw=(X(S.featherHi)-X(S.featherLo))/40;
+    const S=cmS,bc=col(S.bar),fw=(MX(S.featherHi)-MX(S.featherLo))/40;
     if(fw>0)for(let i=0;i<40;i++){   /* the feather: strongest at the bar, faint at both ends */
       const v=S.featherLo+(S.featherHi-S.featherLo)*(i+0.5)/40,k=v>=S.bar?(v-S.bar)/Math.max(1e-6,S.featherHi-S.bar):(S.bar-v)/Math.max(1e-6,S.bar-S.featherLo);
-      c.globalAlpha=.35-.29*Math.min(1,k);c.fillStyle=bc;c.fillRect(X(S.featherLo)+i*fw,my,fw+0.5,mh)}
+      c.globalAlpha=.35-.29*Math.min(1,k);c.fillStyle=bc;const xa=Math.floor(MX(S.featherLo)+i*fw),xb=Math.floor(MX(S.featherLo)+(i+1)*fw);if(xb>xa)c.fillRect(xa,my,xb-xa,mh)}
     c.globalAlpha=1;
-    c.fillStyle=bc;c.shadowColor=bc;c.shadowBlur=8*d;c.fillRect(Math.min(mcx,X(S.bar)),my,Math.abs(X(S.bar)-mcx),mh);c.shadowBlur=0;
-    for(const cap of [S.capLo,S.capHi])if(Math.abs(cap)>0.005){c.fillStyle=col(cap);c.fillRect(X(cap)-d,my-2*d,2*d,mh+4*d)}
+    c.fillStyle=bc;c.shadowColor=bc;c.shadowBlur=8*d;c.fillRect(Math.min(mcx,MX(S.bar)),my,Math.abs(MX(S.bar)-mcx),mh);c.shadowBlur=0;
+    for(const cap of [S.capLo,S.capHi])if(Math.abs(cap)>0.005){c.fillStyle=col(cap);c.fillRect(MX(cap)-d,my-2*d,2*d,mh+4*d)}
     c.font=(10*d)+'px system-ui,sans-serif';c.fillStyle=C.mut;c.textBaseline='top';c.textAlign='left';c.fillText('−1',mx0,my+mh+3*d);c.textAlign='center';c.fillText(phO?'Corr '+(phO.corr>=0?'+':'−')+Math.abs(phO.corr).toFixed(2)+' · '+(isFinite(phO.delayMs)?'R '+(phO.delayMs>=0?'after':'before')+' L '+Math.abs(phO.delayMs).toFixed(2)+' ms':'no clear delay'):'Correlation',mx0+mw/2,my+mh+3*d);c.textAlign='right';c.fillText('+1',mx0+mw,my+mh+3*d);
     /* phase grid */
     c.lineWidth=1;c.textAlign='right';c.textBaseline='middle';
