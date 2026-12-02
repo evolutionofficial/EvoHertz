@@ -68,7 +68,7 @@ window.TuneRta=(()=>{
     $('#tnRtaFz').classList.remove('on');
   };
   const refBtn=()=>{const b=$('#tnRtaRef'),has=!!ref;b.classList.toggle('on',has);b.setAttribute('aria-pressed',has);b.textContent=has?'Reference ●':'Reference';b.title=has&&ref.name?ref.name:''};
-  const setView=v=>{view=v;sv(K.v,v);root.dataset.v=v;document.querySelectorAll('#tnRtaView button').forEach(x=>x.classList.toggle('on',x.dataset.v===v))};
+  const setView=v=>{view=v;sv(K.v,v);root.dataset.v=v;{const cb=$('#tnCtlBar');if(cb)cb.dataset.v=v}document.querySelectorAll('#tnRtaView button').forEach(x=>x.classList.toggle('on',x.dataset.v===v))};
   const css=(name,fb)=>getComputedStyle($('#tune')).getPropertyValue(name).trim()||fb;
   const colors=()=>({acc:css('--acc','#f0a04b'),fg:css('--fg','#fff'),mut:css('--mut','#999'),bg:css('--bg','#0b0b0d')});
   const xLog=f=>Math.log(f/LO)/Math.log(HI/LO);
@@ -253,6 +253,6 @@ window.TuneRta=(()=>{
   new MutationObserver(()=>{if(fsEl)fsEl.dataset.v=root.dataset.v||view}).observe(root,{attributes:true,attributeFilter:['data-v']});
   box.addEventListener('click',()=>{if(!fsEl)fsOpen()});
   setup();build(n);applyRg();setView(view);refBtn();
-  if($('#tune').dataset.mode==='rta')mode(true);
+  if(['rta','all'].includes($('#tune').dataset.mode))mode(true);
   return {frame,mode,state:()=>R,bands:()=>n,view:()=>view};
 })();

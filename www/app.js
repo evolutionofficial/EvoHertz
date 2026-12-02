@@ -445,7 +445,7 @@ const EvoMic=(function(){
 })();
 /* ===== src/app/01-core.js ===== */
 /* EvoHertz shell: tiny helpers, preferences, theme, views, toast. (The tuner itself lives in 5x-tune-*.js.) */
-const APP_VER='7',APP_REL='0.1'; /* APP_VER = build (cache) number; APP_REL = the version people see */
+const APP_VER='8',APP_REL='0.1'; /* APP_VER = build (cache) number; APP_REL = the version people see */
 const $=s=>document.querySelector(s);
 const E=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.textContent=h;return e};
 const PREF=(()=>{const o={theme:'dark',lang:'en',meter:'needle'};try{Object.assign(o,JSON.parse(localStorage.getItem('evohertz.prefs')||'{}'))}catch(e){}return o})();
@@ -633,15 +633,27 @@ window.TunePerf=(()=>{
   $('#tnSpM').onclick=e=>{const b=e.target.closest('button');if(!b)return;SP.mode=b.dataset.s;spSave();spDraw()};
   $('#tnSpC').onclick=e=>{const b=e.target.closest('button');if(!b)return;const pc=+b.dataset.pc;SP.custom[pc]=SP.custom[pc]==='b'?'#':'b';SP.mode='custom';spSave();spDraw()};
   spDraw();
-  const msg=t=>{const e=$('#tnMsg');if(e.textContent!==t)e.textContent=t};
+  const msg=t=>{const e=$('#tnMsg');if(e.textContent!==t)e.textContent=t;e.classList.toggle('ok',t==='Listening…')};
   /* Spectrum or Level: the switch at the top of each. The choice is remembered. */
-  let mode='rta',raf=0,paused=false;
-  const setMode=m=>{if(m!=='rta'&&m!=='spl')m='rta';mode=m;$('#tune').dataset.mode=m;
-    if(window.TuneRta)window.TuneRta.mode(m==='rta');if(window.TuneSpl)window.TuneSpl.mode(m==='spl');
-    try{localStorage.setItem('evohertz.mode',m)}catch(e){}};
+  /* Portrait: one meter at a time, chosen with the switch (saved). Landscape: all three on one page (spectrum, level, VU), the controls in a thin bar at the bottom. */
+  let base='rta',mode='rta',raf=0,paused=false,wasR=false,wasS=false;
+  const mq=window.matchMedia('(orientation:landscape)');
+  const park=(sel,dest)=>{const el=$(sel);if(!el||el._ph)return;const ph=document.createComment(el.id);el.before(ph);el._ph=ph;$(dest).appendChild(el)};
+  const unpark=sel=>{const el=$(sel);if(!el||!el._ph)return;el._ph.replaceWith(el);el._ph=null};
+  const show=m=>{mode=m;$('#tune').dataset.mode=m;
+    if(m==='all'){park('#tnRtaEss','#tnCtlMain');park('#tnSplEss','#tnCtlMain');park('#tnRtaAdv','#tnAdv');park('#tnSplAdv','#tnAdv')}
+    else{['#tnRtaEss','#tnSplEss','#tnRtaAdv','#tnSplAdv'].forEach(unpark);$('#tune').removeAttribute('data-more');$('#tnMore').setAttribute('aria-expanded','false')}
+    const r=m==='rta'||m==='all',sp=m==='spl'||m==='all';
+    if(wasR!==r){wasR=r;if(window.TuneRta)window.TuneRta.mode(r)}
+    if(wasS!==sp){wasS=sp;if(window.TuneSpl)window.TuneSpl.mode(sp)}
+    if(window.TuneSpl&&window.TuneSpl.ui)window.TuneSpl.ui()};
+  const setMode=m=>{if(m!=='rta'&&m!=='spl')m='rta';base=m;try{localStorage.setItem('evohertz.mode',m)}catch(e){}show(mq.matches?'all':base)};
   $('#tune').addEventListener('click',e=>{const b=e.target.closest('.mtSw button');if(b&&b.dataset.go)setMode(b.dataset.go)});
+  $('#tnMore').onclick=()=>{const o=$('#tune').hasAttribute('data-more');if(o)$('#tune').removeAttribute('data-more');else $('#tune').setAttribute('data-more','');$('#tnMore').setAttribute('aria-expanded',String(!o))};
   let saved='rta';try{saved=localStorage.getItem('evohertz.mode')||'rta'}catch(e){}
-  setMode(saved);
+  if(saved!=='spl')saved='rta';base=saved;show(mq.matches?'all':base);
+  const onOri=()=>show(mq.matches?'all':base);
+  if(mq.addEventListener)mq.addEventListener('change',onOri);else if(mq.addListener)mq.addListener(onOri);
   const tick=()=>{
     raf=requestAnimationFrame(tick);
     const on=$('#tune').classList.contains('on')&&!document.hidden;
@@ -650,8 +662,8 @@ window.TunePerf=(()=>{
     const b=TuneMic.read();if(!b)return;
     const now=performance.now();
     if(window.TunePerf)window.TunePerf.sample(now);
-    if(mode==='spl'){if(window.TuneSpl)window.TuneSpl.frame(now,b,TuneMic.sampleRate)}
-    else if(window.TuneRta)window.TuneRta.frame(now,b,TuneMic.sampleRate);
+    if(mode!=='spl'&&window.TuneRta)window.TuneRta.frame(now,b,TuneMic.sampleRate);
+    if(mode!=='rta'&&window.TuneSpl)window.TuneSpl.frame(now,b,TuneMic.sampleRate);
   };
   /* The microphone starts by itself. If the browser blocks it, tapping the screen tries again. iOS also needs a touch before audio may run. */
   const MIC_MSG={recovering:'Reconnecting the microphone…',blocked:'Microphone is blocked. Allow it in the browser or iOS Settings, then tap the screen.',nodevice:'No microphone found. Plug one in, or tap the screen to retry.',unsupported:'This browser has no microphone access.',silent:'The microphone sends no sound. Make sure nothing covers it.'};
@@ -731,7 +743,7 @@ window.TuneRta=(()=>{
     $('#tnRtaFz').classList.remove('on');
   };
   const refBtn=()=>{const b=$('#tnRtaRef'),has=!!ref;b.classList.toggle('on',has);b.setAttribute('aria-pressed',has);b.textContent=has?'Reference ●':'Reference';b.title=has&&ref.name?ref.name:''};
-  const setView=v=>{view=v;sv(K.v,v);root.dataset.v=v;document.querySelectorAll('#tnRtaView button').forEach(x=>x.classList.toggle('on',x.dataset.v===v))};
+  const setView=v=>{view=v;sv(K.v,v);root.dataset.v=v;{const cb=$('#tnCtlBar');if(cb)cb.dataset.v=v}document.querySelectorAll('#tnRtaView button').forEach(x=>x.classList.toggle('on',x.dataset.v===v))};
   const css=(name,fb)=>getComputedStyle($('#tune')).getPropertyValue(name).trim()||fb;
   const colors=()=>({acc:css('--acc','#f0a04b'),fg:css('--fg','#fff'),mut:css('--mut','#999'),bg:css('--bg','#0b0b0d')});
   const xLog=f=>Math.log(f/LO)/Math.log(HI/LO);
@@ -916,7 +928,7 @@ window.TuneRta=(()=>{
   new MutationObserver(()=>{if(fsEl)fsEl.dataset.v=root.dataset.v||view}).observe(root,{attributes:true,attributeFilter:['data-v']});
   box.addEventListener('click',()=>{if(!fsEl)fsOpen()});
   setup();build(n);applyRg();setView(view);refBtn();
-  if($('#tune').dataset.mode==='rta')mode(true);
+  if(['rta','all'].includes($('#tune').dataset.mode))mode(true);
   return {frame,mode,state:()=>R,bands:()=>n,view:()=>view};
 })();
 /* ===== src/app/56-tune-spl.js ===== */
@@ -956,7 +968,8 @@ window.TuneSpl=(()=>{
     vx.fillStyle=now-vuClip<1500?'#ff3b30':'rgba(255,255,255,.14)';vx.beginPath();vx.arc(W-18*d,18*d,6*d,0,7);vx.fill();
   };
   const vuShow=o=>{vuNow=o.vu;vuClip=o.clip;const t=Math.abs(o.vu)<99?(o.vu>=0?'+':'−')+Math.abs(o.vu).toFixed(1):'–';$('#tnVuN').textContent=o.vu<-60?'–':t;$('#tnVuPk').textContent='Peak '+(o.peak>-100?(o.peak.toFixed(1).replace('-','−')+' dBFS'):'–')};
-  const meterUi=()=>{$('#tnSpl').dataset.meter=S.mt;document.querySelectorAll('#tnSplMt button').forEach(b=>b.classList.toggle('on',b.dataset.mt===S.mt));document.querySelectorAll('#tnVuRef button').forEach(b=>b.classList.toggle('on',+b.dataset.r===S.vr))};
+  const allv=()=>$('#tune').dataset.mode==='all';
+  const meterUi=()=>{$('#tnSpl').dataset.meter=allv()?'all':S.mt;document.querySelectorAll('#tnSplMt button').forEach(b=>b.classList.toggle('on',b.dataset.mt===S.mt));document.querySelectorAll('#tnVuRef button').forEach(b=>b.classList.toggle('on',+b.dataset.r===S.vr))};
   const labels=()=>{
     meterUi();
     document.querySelectorAll('#tnSplW button').forEach(b=>b.classList.toggle('on',b.dataset.w===S.w));
@@ -991,7 +1004,7 @@ window.TuneSpl=(()=>{
     const dt=tLast?now-tLast:0;tLast=now;
     const m=Math.max(256,Math.min(b.length,dt?Math.round(dt/1000*sr):2048));
     const blk=b.subarray(b.length-m);last=M.push(blk,now);
-    vuShow(V.push(blk,now));if(S.mt==='vu')drawVu(now);
+    vuShow(V.push(blk,now));if(S.mt==='vu'||allv())drawVu(now);
     show(last,now);
     if(now-tHist>100){tHist=now;if(isFinite(last.db)){hist.push(Math.max(LO-5,Math.min(HI+5,last.db)));if(hist.length>HIST)hist.shift()}drawHist()}
   };
@@ -1016,8 +1029,8 @@ window.TuneSpl=(()=>{
   /* Spectrum and Level are two views of one Meter tab: the switch at the top of each screen changes the mode behind the tab */
   $('#tune').addEventListener('click',e=>{const b=e.target.closest('.mtSw button');if(!b||b.classList.contains('on'))return;const t=document.querySelector('#tnModes button[data-m="'+b.dataset.go+'"]');if(t)t.click()});
   labels();
-  if($('#tune').dataset.mode==='spl')mode(true);
-  return {frame,mode,state:S,last:()=>last};
+  if(['spl','all'].includes($('#tune').dataset.mode))mode(true);
+  return {frame,mode,ui:meterUi,state:S,last:()=>last};
 })();
 /* ===== src/app/99-init.js ===== */
 initAuth();

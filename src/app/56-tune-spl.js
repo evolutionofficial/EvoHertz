@@ -34,7 +34,8 @@ window.TuneSpl=(()=>{
     vx.fillStyle=now-vuClip<1500?'#ff3b30':'rgba(255,255,255,.14)';vx.beginPath();vx.arc(W-18*d,18*d,6*d,0,7);vx.fill();
   };
   const vuShow=o=>{vuNow=o.vu;vuClip=o.clip;const t=Math.abs(o.vu)<99?(o.vu>=0?'+':'−')+Math.abs(o.vu).toFixed(1):'–';$('#tnVuN').textContent=o.vu<-60?'–':t;$('#tnVuPk').textContent='Peak '+(o.peak>-100?(o.peak.toFixed(1).replace('-','−')+' dBFS'):'–')};
-  const meterUi=()=>{$('#tnSpl').dataset.meter=S.mt;document.querySelectorAll('#tnSplMt button').forEach(b=>b.classList.toggle('on',b.dataset.mt===S.mt));document.querySelectorAll('#tnVuRef button').forEach(b=>b.classList.toggle('on',+b.dataset.r===S.vr))};
+  const allv=()=>$('#tune').dataset.mode==='all';
+  const meterUi=()=>{$('#tnSpl').dataset.meter=allv()?'all':S.mt;document.querySelectorAll('#tnSplMt button').forEach(b=>b.classList.toggle('on',b.dataset.mt===S.mt));document.querySelectorAll('#tnVuRef button').forEach(b=>b.classList.toggle('on',+b.dataset.r===S.vr))};
   const labels=()=>{
     meterUi();
     document.querySelectorAll('#tnSplW button').forEach(b=>b.classList.toggle('on',b.dataset.w===S.w));
@@ -69,7 +70,7 @@ window.TuneSpl=(()=>{
     const dt=tLast?now-tLast:0;tLast=now;
     const m=Math.max(256,Math.min(b.length,dt?Math.round(dt/1000*sr):2048));
     const blk=b.subarray(b.length-m);last=M.push(blk,now);
-    vuShow(V.push(blk,now));if(S.mt==='vu')drawVu(now);
+    vuShow(V.push(blk,now));if(S.mt==='vu'||allv())drawVu(now);
     show(last,now);
     if(now-tHist>100){tHist=now;if(isFinite(last.db)){hist.push(Math.max(LO-5,Math.min(HI+5,last.db)));if(hist.length>HIST)hist.shift()}drawHist()}
   };
@@ -94,6 +95,6 @@ window.TuneSpl=(()=>{
   /* Spectrum and Level are two views of one Meter tab: the switch at the top of each screen changes the mode behind the tab */
   $('#tune').addEventListener('click',e=>{const b=e.target.closest('.mtSw button');if(!b||b.classList.contains('on'))return;const t=document.querySelector('#tnModes button[data-m="'+b.dataset.go+'"]');if(t)t.click()});
   labels();
-  if($('#tune').dataset.mode==='spl')mode(true);
-  return {frame,mode,state:S,last:()=>last};
+  if(['spl','all'].includes($('#tune').dataset.mode))mode(true);
+  return {frame,mode,ui:meterUi,state:S,last:()=>last};
 })();

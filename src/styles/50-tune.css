@@ -450,3 +450,64 @@ html[data-meter=bars] #tune[data-mode=vocal] #tnMeter{aspect-ratio:300/110}
 #tnRtaSheet .rsLoad b{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#tnRtaSheet .rsLoad small{font-weight:500;color:var(--mut);font-size:12px}
 #tnRtaSheet .rsAct{display:flex;flex-direction:column;gap:8px}
 #tnBar[hidden]{display:none!important}
+
+/* ---- Landscape: the three meters share one page (spectrum, level, VU) and the controls sit in a thin bar at the bottom ---- */
+.ctl{display:contents}
+#tnCtlBar{display:none}
+#tune[data-mode=all] #tnBody{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto;column-gap:14px;row-gap:6px;align-items:stretch;justify-items:stretch;align-content:stretch;padding:0 14px 8px;overflow:hidden;position:relative;max-width:none}
+#tune[data-mode=all] #tnRta,#tune[data-mode=all] #tnSpl{display:contents}
+#tune[data-mode=all] .mtSw,#tune[data-mode=all] #tnRtaHint,#tune[data-mode=all] #tnSplMt{display:none!important}
+#tune[data-mode=all] #tnRtaPk{grid-column:1;grid-row:1;justify-self:start;min-height:0;transform:none;margin:0;gap:8px}
+#tune[data-mode=all] #tnRtaPk b{font-size:20px}
+#tune[data-mode=all] #tnRtaView{grid-column:1;grid-row:1;justify-self:end}
+#tune[data-mode=all] #tnRtaView button{padding:4px 8px;font-size:12px}
+#tune[data-mode=all] #tnRta #tnRtaBox{grid-column:1;grid-row:2;width:100%;height:auto;min-height:0}
+#tune[data-mode=all] #tnRta #tnRtaX{grid-column:1;grid-row:3;width:100%;height:16px}
+#tune[data-mode=all] #tnSplCol{grid-column:2;grid-row:1/span 3;display:flex;flex-direction:column;align-items:stretch;gap:8px;min-height:0;min-width:0}
+#tune[data-mode=all] #tnSplTop{justify-content:center}
+#tune[data-mode=all] #tnSplDb{font-size:min(8vw,72px,16dvh)}
+#tune[data-mode=all] #tnSplSub{justify-content:center}
+#tune[data-mode=all] #tnSplBar,#tune[data-mode=all] #tnSplStats{width:100%}
+#tune[data-mode=all] #tnSplCv{width:100%;height:auto;flex:1 1 0;min-height:30px}
+#tune[data-mode=all] #tnSplStats div{padding:4px 2px}#tune[data-mode=all] #tnSplStats b{font-size:15px}
+#tune[data-mode=all] #tnSplWarn{min-height:0;font-size:11px}
+#tune[data-mode=all] #tnSpl #tnSplVu{display:flex;grid-column:3;grid-row:1/span 3;min-height:0;min-width:0;justify-content:center;gap:6px}
+#tune[data-mode=all] #tnVuBox{width:100%;height:auto;flex:1 1 0;min-height:60px}
+#tune[data-mode=all] #tnVuRead{min-height:0}#tune[data-mode=all] #tnVuN{font-size:30px}
+#tune[data-mode=all] #tnVuHint{display:none}
+#tune[data-mode=all] #tnVuRef button{padding:3px 8px;font-size:12px}
+#tune[data-mode=all] #tnCtlBar{grid-column:1/-1;grid-row:4;display:flex;align-items:center;justify-content:center;gap:8px;position:relative}
+#tnCtlMain{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px}
+#tnCtlMain .ctl{display:flex;align-items:center;gap:8px}
+#tnCtlBar .dSeg{padding:2px}#tnCtlBar .dSeg button{padding:4px 9px;font-size:12px}
+#tnCtlBar .dBtns2{gap:6px;flex-wrap:nowrap}
+#tnCtlBar .pill{padding:6px 11px;min-height:0;height:auto;font-size:12px;line-height:1.1;background:var(--card);color:var(--fg);border:1px solid var(--ln)}
+#tnCtlBar #tnRtaFz.on{background:var(--acc);color:var(--bg);border-color:var(--acc)}
+#tnCtlBar #tnRtaRef.on{background:#5ad1ff;color:#06222e;border-color:#5ad1ff}
+#tnCtlBar[data-v=sg] #tnRtaRs,#tnCtlBar[data-v=sg] #tnRtaRef{display:none}
+#tnCtlBar:not([data-v=bars]) #tnRtaSeg{display:none}
+#tnAdv{display:none;position:absolute;left:0;right:0;bottom:100%;margin-bottom:6px;padding:10px;background:var(--card);border:1px solid var(--ln);border-radius:14px;z-index:20;flex-wrap:wrap;justify-content:center;gap:8px}
+#tnAdv .ctl{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px}
+#tune[data-more] #tnAdv{display:flex}
+#tune[data-more] #tnMore{background:var(--acc);color:var(--bg);border-color:var(--acc)}
+#tune[data-mode=all] #tnMsg.ok{display:none}
+#tune[data-mode=all] #tnMsg:not(.ok){position:absolute;left:14px;right:14px;bottom:56px;z-index:10;text-align:center;background:var(--bg);padding:6px;border-radius:10px;font-size:13px}
+#tune[data-mode=all] #tnRtaPk{max-width:calc(100% - 236px);overflow:hidden;white-space:nowrap}
+#tune[data-mode=all] #tnVuBox{flex:none;height:auto;aspect-ratio:1.68;min-height:0}
+#tune[data-mode=all] #tnRtaPk{justify-content:flex-start}
+#tune[data-mode=all] #tnSplCol,#tune[data-mode=all] #tnSplVu{overflow:hidden}
+#tune[data-mode=all] #tnSplDb{font-size:clamp(34px,6.4vw,76px)}
+#tune[data-mode=all] #tnSplU{font-size:15px}
+#tune[data-mode=all] #tnSplSub{font-size:11px;gap:8px;flex-wrap:wrap}
+#tune[data-mode=all] #tnSplStats{gap:4px}
+#tune[data-mode=all] #tnSplStats small{font-size:9px;letter-spacing:.04em}
+#tune[data-mode=all] #tnSplStats b{font-size:clamp(11px,1.8vw,16px)}
+#tune[data-mode=all] #tnSplWarn{font-size:10px;line-height:1.2}
+#tune[data-mode=all] #tnVuRead{flex-wrap:wrap;justify-content:center;row-gap:0}
+#tune[data-mode=all] #tnVuN{font-size:clamp(22px,4vw,30px)}
+#tune[data-mode=all] #tnVuRead small{margin-left:0}
+@media (max-width:760px){
+  #tune[data-mode=all] #tnBody{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) minmax(0,1fr);column-gap:10px;padding:0 10px 6px}
+  #tune[data-mode=all] #tnRtaPk{display:none}
+  #tune[data-mode=all] #tnRtaView{justify-self:start}
+}
