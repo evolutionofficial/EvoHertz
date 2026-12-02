@@ -66,8 +66,11 @@ export function createPhase(opts = {}) {
     }
     const corr = cll > 1e-14 && crr > 1e-14 ? clr / Math.sqrt(cll * crr) : 0;
     if (++pushes % 4 === 0) delay = estimateDelay(sr, corr);
+    // this block only (no averaging): both channels above about -80 dBFS mean power; correlation 0 when either is silent
+    const live = ll / N >= 1e-8 && rr / N >= 1e-8;
+    const corrNow = live ? Math.max(-1, Math.min(1, lr / Math.sqrt(ll * rr))) : 0;
     return {
-      phase, coh, corr: Math.max(-1, Math.min(1, corr)), delayMs: delay,
+      phase, coh, corr: Math.max(-1, Math.min(1, corr)), corrNow, live, delayMs: delay,
       lDb: cll > 1e-14 ? 10 * Math.log10(cll / N) : -200, rDb: crr > 1e-14 ? 10 * Math.log10(crr / N) : -200,
     };
   }

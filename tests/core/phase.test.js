@@ -46,3 +46,24 @@ describe('phase between two channels', () => {
     expect(Math.abs(o.corr)).toBeLessThan(0.1);
   });
 });
+
+describe('instantaneous correlation (the current block only)', () => {
+  const len = 8192 + 1024 * 80;
+  const l = noise(len);
+
+  it('identical channels: corrNow > 0.99, live', () => {
+    const o = run(l, l);
+    expect(o.corrNow).toBeGreaterThan(0.99);
+    expect(o.live).toBe(true);
+  });
+
+  it('inverted channels: corrNow < -0.99', () => {
+    expect(run(l, l.map((v) => -v)).corrNow).toBeLessThan(-0.99);
+  });
+
+  it('one channel silent: not live, corrNow exactly 0', () => {
+    const o = run(l, new Float32Array(len));
+    expect(o.live).toBe(false);
+    expect(o.corrNow).toBe(0);
+  });
+});
