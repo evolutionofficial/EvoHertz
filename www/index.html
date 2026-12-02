@@ -743,6 +743,7 @@ html[data-meter=bars] #tune[data-mode=vocal] #tnMeter{aspect-ratio:300/110}
 #tnRtaSheet .rsLoad{flex:1;min-width:0;text-align:left;display:flex;flex-direction:column;gap:4px}
 #tnRtaSheet .rsLoad b{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#tnRtaSheet .rsLoad small{font-weight:500;color:var(--mut);font-size:12px}
 #tnRtaSheet .rsAct{display:flex;flex-direction:column;gap:8px}
+#tnBar[hidden]{display:none!important}
 </style>
 </head>
 <body>
@@ -780,7 +781,7 @@ html[data-meter=bars] #tune[data-mode=vocal] #tnMeter{aspect-ratio:300/110}
     </div>
     <div id="tnMsg">Starting the microphone…</div>
   </div>
-  <div id="tnBar"><button id="tnSpB" class="pill alt" type="button" aria-haspopup="dialog">C♯/D♭</button><label id="tnRefL">A4 <select id="tnRef"><option>432</option><option selected>440</option><option>442</option></select> Hz</label></div>
+  <div id="tnBar" hidden><button id="tnSpB" class="pill alt" type="button" aria-haspopup="dialog">C♯/D♭</button><label id="tnRefL">A4 <select id="tnRef"><option>432</option><option selected>440</option><option>442</option></select> Hz</label></div>
   <div id="tnSplBg" class="shBg" hidden></div>
   <div id="tnSplSh" class="sh" role="dialog" aria-label="Calibrate the level meter" hidden>
     <h3>Calibrate</h3>

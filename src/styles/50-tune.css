@@ -449,3 +449,4 @@ html[data-meter=bars] #tune[data-mode=vocal] #tnMeter{aspect-ratio:300/110}
 #tnRtaSheet .rsLoad{flex:1;min-width:0;text-align:left;display:flex;flex-direction:column;gap:4px}
 #tnRtaSheet .rsLoad b{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#tnRtaSheet .rsLoad small{font-weight:500;color:var(--mut);font-size:12px}
 #tnRtaSheet .rsAct{display:flex;flex-direction:column;gap:8px}
+#tnBar[hidden]{display:none!important}
