@@ -608,7 +608,7 @@ const EvoMic=(function(){
 })();
 /* ===== src/app/01-core.js ===== */
 /* EvoHertz shell: tiny helpers, preferences, theme, views, toast. (The tuner itself lives in 5x-tune-*.js.) */
-const APP_VER='13',APP_REL='0.1'; /* APP_VER = build (cache) number; APP_REL = the version people see */
+const APP_VER='14',APP_REL='0.1'; /* APP_VER = build (cache) number; APP_REL = the version people see */
 const $=s=>document.querySelector(s);
 const E=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.textContent=h;return e};
 const PREF=(()=>{const o={theme:'dark',lang:'en',meter:'needle'};try{Object.assign(o,JSON.parse(localStorage.getItem('evohertz.prefs')||'{}'))}catch(e){}return o})();
@@ -637,91 +637,21 @@ function dUl(a){const u=E('ul');a.forEach(t=>u.append(E('li','',t)));return u}
 let docFrom='settings';
 function docOpen(from,title,build){docFrom=from;$('#doctitle').textContent=title;const b=$('#docbody');b.className='sbody doc';b.textContent='';b.scrollTop=0;build(b);show('doc')}
 $('#dcX').onclick=()=>show(docFrom);
-/* ===== src/app/02-auth.js ===== */
-/* Sign-in (Google through Supabase, the same Evo account as the other Evo apps) or Guest. The tuner never needs an account. */
-const CFG=window.EVO_CONFIG||{},AUTH_ON=!!(CFG.SUPABASE_URL&&CFG.SUPABASE_ANON_KEY),HK='evohertz-auth-hint',GK='evohertz-guest';
-let sb=null,user=null,clientP=null;
-const getHint=()=>{try{return JSON.parse(localStorage.getItem(HK))}catch(e){return null}};
-const setHint=u=>{try{u?localStorage.setItem(HK,JSON.stringify(u)):localStorage.removeItem(HK)}catch(e){}};
-const isGuest=()=>{try{return localStorage.getItem(GK)==='1'}catch(e){return false}};
-const setGuest=on=>{try{on?localStorage.setItem(GK,'1'):localStorage.removeItem(GK)}catch(e){}};
-const mapUser=u=>{if(!u)return null;const m=u.user_metadata||{};return{id:u.id,name:m.full_name||m.name||(u.email||'').split('@')[0]||'User',email:u.email||m.email||''}};
-function wStep(n){$('#wstep1').hidden=n!==1;$('#wstep3').hidden=n!==3}
-function showWelcome(n){wStep(n||1);show('welcome')}
-function leaveWelcome(){if($('#welcome').classList.contains('on'))show('tune')}
-function loadSDK(){return new Promise((ok,no)=>{if(window.supabase)return ok();const s=document.createElement('script');s.src='vendor/supabase.js';s.onload=ok;s.onerror=()=>no(new Error('Could not load the sign-in module.'));document.head.append(s)})}
-function ensureClient(){return clientP||(clientP=loadSDK().then(()=>{
-  sb=window.supabase.createClient(CFG.SUPABASE_URL,CFG.SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'pkce'}});
-  sb.auth.onAuthStateChange((ev,ses)=>{ /* single listener; never call supabase APIs synchronously in here */
-    if(ev==='INITIAL_SESSION'||ev==='SIGNED_IN'||ev==='USER_UPDATED'||ev==='TOKEN_REFRESHED'){if(ses&&ses.user)applyUser(ses.user)}
-    else if(ev==='SIGNED_OUT')applyUser(null)});
-  return sb}).catch(e=>{clientP=null;throw e}))}
-function applyUser(u){const n=mapUser(u);user=n;setHint(n);if(n){setGuest(false);leaveWelcome()}if($('#settings').classList.contains('on'))settingsRender()}
-async function googleGo(){
-  const btn=$('#wgbtn'),err=$('#werr');err.textContent='';
-  if(!AUTH_ON)return void(err.textContent='Google sign-in is not configured yet.');
-  if(!navigator.onLine)return void(err.textContent='You appear to be offline. Connect to the internet and try again.');
-  const busy=on=>{btn.disabled=on;btn.classList.toggle('ld',on);btn.querySelector('span').textContent=on?'Connecting to Google…':'Continue with Google'};
-  busy(true);
-  try{await ensureClient();
-    const{error}=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname,queryParams:{prompt:'select_account'}}});
-    if(error)throw error;
-    setTimeout(()=>busy(false),8000) /* if the redirect never happens */
-  }catch(e){busy(false);err.textContent='Sign-in could not start. '+(e&&e.message?e.message:'Please try again.')}}
-async function signOut(){const had=sb;setHint(null);user=null;
-  try{if(had)await sb.auth.signOut();note(L('Signed out','Sudah keluar'))}catch(e){note(L('Signed out on this device','Keluar di perangkat ini'))}
-  if($('#acct').classList.contains('on')||$('#settings').classList.contains('on'))show('tune');if(!isGuest())showWelcome(1)}
-function guestGo(){setGuest(true);show('tune')}
-$('#wgbtn').onclick=googleGo;
-$('#wguest').onclick=guestGo;
-async function initAuth(){
-  const qs=new URLSearchParams(location.search),hs=new URLSearchParams(location.hash.replace(/^#/,'')),er=qs.get('error_description')||hs.get('error_description');
-  if(er){try{history.replaceState(null,'',location.pathname)}catch(e){}}
-  const back=!!(qs.get('code')||hs.get('access_token'));
-  if(!AUTH_ON){show('tune');return}
-  if(!getHint()&&!(isGuest()&&!back)){showWelcome(back&&!er?3:1);if(er)$('#werr').textContent=er}
-  else show('tune');
-  try{await ensureClient();const{data,error}=await sb.auth.getSession();if(error)throw error;applyUser(data.session?data.session.user:null);
-    if(!data.session&&!getHint()&&!isGuest())showWelcome(1)}
-  catch(e){const h=getHint();if(h)user=h /* could not reach the server: stay signed in with the saved login */}}
 /* ===== src/app/03-settings.js ===== */
-/* Settings, Account, About, Privacy and Terms. */
+/* Settings, About, Privacy and Terms. */
 function settingsOpen(){settingsRender();show('settings')}
 function settingsRender(){const b=$('#setbody');b.textContent='';
   b.append(E('div','sgrp',L('Appearance','Tampilan')),sCard(
     sRow(L('Theme','Tema'),{right:sSeg([['dark',L('Dark','Gelap')],['light',L('Light','Terang')],['auto','Auto']],PREF.theme,v=>{PREF.theme=v;prefSave();applyTheme()})}),
     sRow(L('Performance','Performa'),{sub:L('Auto adapts to your phone. Low-end keeps every picture as it is and only makes the analysis lighter.','Auto menyesuaikan HP kamu. Low-end menjaga semua tampilan tetap sama, hanya analisisnya yang diringankan.'),right:sSeg([['auto','Auto'],['std','Standard'],['low','Low-end']],window.TunePerf?window.TunePerf.mode:'auto',v=>{if(window.TunePerf)window.TunePerf.set(v)})})));
   if(window.ApkUpdate)b.append(E('div','sgrp',L('App','Aplikasi')),sCard(window.ApkUpdate.row()));
-  const u=user||getHint();
-  b.append(E('div','sgrp',L('Account','Akun')),sCard(u?sRow(u.name,{sub:u.email,go:acctOpen}):
-    sRow(isGuest()?L('Guest','Tamu'):L('Not signed in','Belum masuk'),{sub:L('Sign in with Google','Masuk dengan Google'),go:()=>showWelcome(1)})));
   b.append(E('div','sgrp',L('About','Tentang')),sCard(
     sRow(L('About EvoHertz','Tentang EvoHertz'),{go:()=>docOpen('settings',L('About','Tentang'),docAbout)}),
     sRow(L('Privacy Policy','Kebijakan Privasi'),{go:()=>legalOpen('privacy')}),
     sRow(L('Terms of Service','Ketentuan Penggunaan'),{go:()=>legalOpen('terms')}),
     sRow(L('Contact support','Hubungi dukungan'),{sub:SUPPORT_EMAIL,go:()=>docOpen('settings',L('Support','Dukungan'),docSupport)})))}
-function acctOpen(){const u=user||getHint();if(!u)return;acctRender();show('acct')}
-function acctRender(){const b=$('#acctbody'),u=user||getHint()||{};b.textContent='';
-  b.append(E('div','sgrp',L('Account','Akun')),sCard(
-    sRow('Email',{sub:L('Used to sign in with Google','Dipakai untuk masuk dengan Google'),val:u.email||''}),
-    sRow(L('Sign out','Keluar'),{go:signOut})),
-  E('div','sgrp',L('Danger zone','Zona berbahaya')),sCard((()=>{const r=sRow(L('Delete account','Hapus akun'),{sub:L('Permanently delete your Evo account','Hapus akun Evo kamu secara permanen'),go:()=>docOpen('acct',L('Delete account','Hapus akun'),docDelete)});r.classList.add('danger');return r})()))}
-/* delete account: strong warning, type a word to unlock the button */
-function docDelete(b){const word=PREF.lang==='id'?'HAPUS':'DELETE';
-  const w=E('div','dzw');w.append(E('b','',L('This cannot be undone','Tindakan ini tidak bisa dibatalkan')),E('span','',L('Your Evo account will be deleted permanently. The same account is used by the other Evo apps, so their data in the cloud is deleted too. Nobody, not even Evolution Digital Studio, can bring it back.','Akun Evo kamu akan dihapus permanen. Akun yang sama dipakai aplikasi Evo lain, jadi datanya di cloud ikut terhapus. Tidak ada yang bisa mengembalikannya, termasuk Evolution Digital Studio.')));b.append(w);
-  b.append(dH(L('Confirm','Konfirmasi')));const p=E('p');p.append(L('Type','Ketik')+' ');p.append(E('b','dzword',word),' '+L('to confirm.','untuk konfirmasi.'));b.append(p);
-  const inp=E('input','fld dzin');inp.type='text';inp.autocomplete='off';inp.setAttribute('autocapitalize','characters');inp.setAttribute('autocorrect','off');inp.spellcheck=false;inp.setAttribute('aria-label',L('Type the word to confirm','Ketik kata konfirmasi'));inp.placeholder=word;b.append(inp);
-  const go=E('button','dbtn danger',L('Delete my account permanently','Hapus akun saya permanen'));go.type='button';go.disabled=true;b.append(go);
-  inp.oninput=()=>{go.disabled=inp.value.trim().toUpperCase()!==word};inp.onkeydown=e=>{if(e.key==='Enter'&&!go.disabled)go.click()};go.onclick=()=>acctDelete(go)}
-async function acctDelete(go){if(!user||!sb)return note(L('Please sign in again first.','Silakan masuk lagi dulu.'),1);go.disabled=true;go.classList.add('ld');
-  try{const{error}=await sb.rpc('delete_my_account');if(error)throw error}
-  catch(e){go.disabled=false;go.classList.remove('ld');const m=String((e&&e.message)||''),miss=e&&(e.code==='PGRST202'||e.code==='42883'||/could not find|does not exist/i.test(m));
-    return note(miss?L('Account deletion is not switched on on the server yet. Nothing was deleted.','Hapus akun belum diaktifkan di server. Tidak ada yang dihapus.'):L('Your account could not be deleted. Check your connection and try again. Nothing was deleted.','Akun tidak bisa dihapus. Periksa koneksi lalu coba lagi. Tidak ada yang dihapus.'),1)}
-  try{Object.keys(localStorage).forEach(k=>{if(/^sb-.+-auth-token$/.test(k)||k===HK)localStorage.removeItem(k)})}catch(e){}
-  user=null;try{await sb.auth.signOut({scope:'local'})}catch(e){}
-  show('tune');note(L('Your account has been deleted.','Akunmu sudah dihapus.'));showWelcome(1)}
 function docAbout(b){
-  const w=E('div','lgw');w.innerHTML=$('#welcome .lg').outerHTML;
+  const w=E('div','lgw');w.innerHTML=$('#tplLogo').innerHTML;
   const t=E('div');t.append(E('div','big','EvoHertz'),E('div','rel',L('Version','Versi')+' '+APP_REL));w.append(t);b.append(w);
   b.append(dP(L('EvoHertz is a spectrum analyser and sound level meter for musicians, built by Evolution Digital Studio. It listens through your microphone and shows the spectrum, the level and the loudest frequency. Everything is analysed on your device; no audio is recorded or uploaded.','EvoHertz adalah analyzer spektrum dan pengukur level suara untuk musisi, dibuat oleh Evolution Digital Studio. Ia mendengarkan lewat mikrofon dan menampilkan spektrum, level, dan frekuensi terkuat. Semua dianalisis di perangkatmu; tidak ada audio yang direkam atau diunggah.')));
   const CR=(role,names)=>{b.append(E('div','cr',role));names.forEach(n=>b.append(E('div','cn',n)))};
@@ -733,7 +663,6 @@ function docAbout(b){
 function legalOpen(kind,from){const t=kind==='privacy'?L('Privacy Policy','Kebijakan Privasi'):L('Terms of Service','Ketentuan Penggunaan');
   docOpen(from||'settings',t,b=>{b.classList.add('legal');const d=E('div');const D=window.EVO_LEGAL&&window.EVO_LEGAL[kind];
     if(D)d.innerHTML=D[PREF.lang==='id'?'id':'en'];else d.append(E('p','',L('Open ','Buka ')+location.origin+'/'+kind+'.html'));b.append(d)})}
-document.addEventListener('click',e=>{const b=e.target.closest('.lg-t,.lg-p');if(!b)return;legalOpen(b.classList.contains('lg-p')?'privacy':'terms','welcome')});
 const SUPPORT_EMAIL='evolution.studio.id@gmail.com';
 function docSupport(b){
   b.append(dP(L('Questions, a problem or an idea? Send us an email. We read every message.','Ada pertanyaan, masalah, atau ide? Kirim email ke kami. Setiap pesan kami baca.')));
@@ -741,7 +670,6 @@ function docSupport(b){
   const a=E('a','dbtn pri',L('Email support','Kirim email ke dukungan'));a.href='mailto:'+SUPPORT_EMAIL+'?subject='+encodeURIComponent('EvoHertz support')+'&body='+encodeURIComponent(body);a.target='_blank';a.rel='noopener';b.append(a);
   b.append(dH(L('Helpful to include','Sebaiknya sertakan')),dUl([L('What you were doing and what went wrong','Apa yang sedang kamu lakukan dan apa yang salah'),L('Your phone and what you were measuring','Jenis HP dan apa yang kamu ukur'),L('A screenshot, if you can','Screenshot, kalau bisa')]))}
 $('#stX').onclick=()=>show('tune');
-$('#acX').onclick=()=>show('settings');
 
 /* Reload app: drops the service worker and its caches so the newest version is fetched, then reloads. */
 (()=>{const b=document.getElementById('tnRel');if(!b)return;
@@ -1329,4 +1257,6 @@ window.TuneSpl=(()=>{
   return {frame,mode,ui:meterUi,state:S,last:()=>last};
 })();
 /* ===== src/app/99-init.js ===== */
-initAuth();
+/* One-time cleanup of the old sign-in data (EvoHertz has no account), then open the tuner straight away. */
+try{localStorage.removeItem('evohertz-auth-hint');localStorage.removeItem('evohertz-guest');Object.keys(localStorage).forEach(k=>{if(/^sb-.+-auth-token$/.test(k))localStorage.removeItem(k)})}catch(e){}
+show('tune');

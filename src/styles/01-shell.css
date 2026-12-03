@@ -58,15 +58,10 @@ select.fld{flex:none;width:auto}.start{height:2px;margin:6px auto 4px;width:78%;
 .end{height:2px;margin:56px auto 0;width:78%;border-radius:2px;background:linear-gradient(90deg,transparent,var(--mut),transparent)}mark{color:inherit;border-radius:.2em;padding:0 .08em;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 
 [hidden]{display:none!important}
-.err{color:var(--f);font-size:13px;margin:0 8px 6px;min-height:0}.err:empty{display:none}
 .ah{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:6px;padding:10px 12px}.ah>button:first-child{justify-self:start;color:var(--acct);font-weight:700;padding:8px 2px}.ah>button:last-child{justify-self:end}.ah>div{text-align:center;line-height:1.2}.ah b{display:block;font-family:'Bricolage Grotesque',sans-serif}.ah small{color:var(--mut);font-size:12px}
 .pill:disabled{opacity:.4;cursor:default}
 #note{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translate(-50%,12px);z-index:90;background:#f3ece3;color:#15110e;padding:10px 16px;border-radius:20px;font-weight:700;font-size:14px;max-width:88vw;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}#note.on{opacity:1;transform:translate(-50%,0)}#note.bad{background:var(--f);color:#fff}
-#auth{flex:none;position:relative}
-.av{display:flex;align-items:center;justify-content:center;width:100%;height:100%;border-radius:50%;background:linear-gradient(135deg,#ffbe6b,#e8812a);color:#15110e;font:800 15px/1 'Bricolage Grotesque',system-ui,sans-serif;overflow:hidden}.av img{width:100%;height:100%;object-fit:cover;display:block}
 @keyframes pop{from{opacity:0;transform:scale(.96) translateY(-4px)}}
-.gbtn{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:48px;background:#fff;color:#1f1f1f;border:1px solid #747775;border-radius:12px;font:600 15px/1 'Atkinson Hyperlegible',system-ui,sans-serif;transition:background .15s,box-shadow .15s}.gbtn svg{width:20px;height:20px;flex:none}.gbtn:hover:not(:disabled){background:#f6f6f6;box-shadow:0 1px 3px rgba(0,0,0,.3)}.gbtn:disabled{opacity:.75;cursor:progress}
-.gbtn.ld svg{display:none}.gbtn.ld::before{content:"";width:18px;height:18px;border-radius:50%;border:2.5px solid #cfcfcf;border-top-color:#4285F4;animation:spin .7s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}.priv{margin:16px 4px 6px;color:var(--mut);font-size:12.5px;line-height:1.45}.lnk{color:var(--acct);font-weight:700;padding:8px;font-size:14px}
 /* Stable immersive fullscreen: keep original DOM hierarchy so every control remains clickable. */
 #play.fs{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;min-height:0;z-index:1000;display:flex;flex-direction:column;overflow:hidden;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
 #play.fs .hd{position:relative;z-index:10;min-height:44px;height:44px;padding:2px 10px;flex:none}
@@ -204,10 +199,6 @@ button.srow:active{background:var(--ln)}.srow .lbl{flex:1;min-width:0}.srow .lbl
 :root[data-theme="light"] .lg{filter:drop-shadow(0 2px 8px rgba(156,74,6,.25))}
 :root[data-theme="light"] .sec,:root[data-theme="light"] #ttl{text-shadow:none}
 .doc.roll{text-align:center;padding-top:0;padding-bottom:0;max-width:520px;-webkit-mask-image:linear-gradient(#000 0,#000 88%,transparent 100%);mask-image:linear-gradient(#000 0,#000 88%,transparent 100%)}.doc.roll .lgw{position:sticky;top:0;z-index:3;background:var(--bg);margin:0;padding:6px 0 4px}.doc.roll .lgw::after{content:'';position:absolute;left:0;right:0;top:100%;height:34px;background:linear-gradient(var(--bg),transparent);pointer-events:none}.doc.roll .lgw svg{width:48px;height:48px}.doc.roll .cn{font-weight:700;font-size:18px;margin:0 0 4px}.doc.roll .cr{font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--acct);font-weight:800;margin:30px 0 10px}.doc.roll h2{margin:34px 0 10px}.doc.roll .lgw{justify-content:center;flex-direction:column;gap:8px}.doc.roll ul{list-style:none;padding:0}.doc.roll li{margin:0 0 10px}.doc.roll p{line-height:1.7}
-#welcome{align-items:center;justify-content:center;padding:24px;text-align:center;background:radial-gradient(120% 60% at 50% -8%,rgba(240,160,75,.2),transparent 62%),var(--bg)}
-.wc{width:min(100%,360px);margin:auto}.wc .lg{width:76px;height:76px;margin:0 auto 14px;display:block}.wc h2{margin:0 0 6px;font:800 34px/1.1 'Bricolage Grotesque',system-ui,sans-serif;letter-spacing:-.6px}.wc h2 i{font-style:normal;color:var(--acct)}.wc h3{margin:0 0 6px;font:800 22px/1.2 'Bricolage Grotesque',system-ui,sans-serif}
-.wc .sub{margin:0 0 26px;color:var(--mut);font-size:15px;line-height:1.5}.wc .err{margin:12px 0 0;font-size:14px;min-height:1px}.wc .lnk{display:block;margin:10px auto 0}.wc .priv{margin:18px 4px 0}
-#goog{color:var(--acct)}
 /* ===== v135: aurora glow – a soft magenta / purple / teal light around the screen edges while auto-scroll runs.
    Only opacity and transform are animated (GPU-composited), the layer never takes touches, and it sits under the lyrics. ===== */
 @keyframes auraFade{0%{opacity:0}16%{opacity:1}33%{opacity:.9}50%{opacity:0}100%{opacity:0}}
@@ -244,22 +235,11 @@ svg.lg{filter:saturate(var(--tsat,1))} /* the app logo follows the colour slider
 @media(prefers-reduced-motion:reduce){.v.on[data-tr]{animation:none!important}}
 /* v154: no globe buttons – wider search boxes; category dropdown in the side panel header; Search online in the song menu */
 .doc .lgw .rel{font-size:14px;font-weight:600;color:var(--acct);letter-spacing:.02em}
-/* v158: delete account */
-.srow.danger .lbl{color:var(--f)}
-.dzw{display:flex;flex-direction:column;gap:4px;padding:14px 16px;margin:4px 0 14px;border-radius:14px;border:1px solid color-mix(in srgb,var(--f) 55%,transparent);background:color-mix(in srgb,var(--f) 12%,transparent)}
-.dzw b{color:var(--f);font-size:16px}.dzw span{font-size:14px;line-height:1.45}
-.dzword{color:var(--f);letter-spacing:.08em}
-.dzin{display:block;width:100%;margin:0 0 12px;text-transform:uppercase;letter-spacing:.08em;font-weight:700}
-.dbtn.danger{background:var(--f);border-color:var(--f);color:#fff}.dbtn.danger:disabled{opacity:.35}
 /* v159: safety + support */
 .sheet button.rr i{font-style:normal;color:var(--acct);margin-left:auto}
 .sheet button.rr{display:flex;gap:12px;align-items:center}
-#susp{position:fixed;inset:0;z-index:2500;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:24px}#susp h2{color:var(--f);margin:0 0 10px}#susp p{margin:0 0 12px;line-height:1.45}#susp .dbtn{margin-top:8px}
-.doc a.dbtn,#susp a.dbtn{text-decoration:none;color:#15110e}
-/* v160: guest button, consent line, legal pages */
-.wguest{display:block;width:100%;min-height:46px;margin-top:10px;border-radius:12px;border:1px solid var(--ln);background:transparent;color:var(--fg);font:700 15px 'Atkinson Hyperlegible',system-ui,sans-serif}
-.wguest:active{background:var(--ln)}
-.legal-ok{font-size:12.5px;line-height:1.45;color:var(--mut);text-align:center;margin:12px 0 0}.legal-ok .lnk{display:inline;padding:0;font:inherit;color:var(--acct);text-decoration:underline;background:none;border:0}
+.doc a.dbtn{text-decoration:none;color:#15110e}
+/* v160: legal pages */
 .doc.legal h1{display:none}.doc.legal h2{margin-top:22px}.doc.legal h3{font-size:15px;margin:14px 0 4px}.doc.legal ol,.doc.legal ul{padding-left:22px}.doc.legal a{color:var(--acct)}
 /* v161: notice on the old address */
 /* ===== v179: Lite mode (Preferences > Screen): no blur, shadows or CSS animations, for low-end phones ===== */

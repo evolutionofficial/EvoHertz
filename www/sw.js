@@ -1,5 +1,5 @@
-const V='evohertz-app-13-5b6169ea',F='evohertz-fonts';
-const SHELL=['./','app.js','manifest.webmanifest','config.js','legal.js','vendor/supabase.js','icon-192.png','icon-512.png','apple-touch-icon.png'];
+const V='evohertz-app-14-7304816c',F='evohertz-fonts';
+const SHELL=['./','app.js','manifest.webmanifest','legal.js','icon-192.png','icon-512.png','apple-touch-icon.png'];
 /* v167: Safari refuses a page the service worker answers with a redirected response ("Response served by service worker has
    redirections"). The host redirects /index.html to /, so the shell is cached as ./ only, and any redirected response is rebuilt. */
 const clean=async x=>x&&x.redirected?new Response(await x.blob(),{status:x.status,statusText:x.statusText,headers:x.headers}):x;
@@ -17,9 +17,6 @@ self.addEventListener('fetch',e=>{
          pre-caches the whole app in the background; the next launch (or Reload app) shows them. Network only when nothing is saved yet. */
       e.respondWith(caches.open(V).then(c=>c.match('./')).then(async m=>m?clean(m):
         fetch(r).then(async x=>{if(x.ok&&x.type==='basic'){x=await clean(x);const y=x.clone();caches.open(V).then(c=>c.put('./',y))}return x})));return}
-    if(u.pathname.endsWith('/config.js')){
-      /* runtime config: from this version's cache (refreshed by every new service worker), network only if missing */
-      e.respondWith(caches.match(r).then(m=>m||fetch(r).then(x=>{if(x.ok&&x.type==='basic'){const y=x.clone();caches.open(V).then(c=>c.put(r,y))}return x})));return}
     e.respondWith(caches.match(r).then(m=>m?clean(m):fetch(r)));return}
   if(u.hostname==='fonts.googleapis.com'||u.hostname==='fonts.gstatic.com'){
     /* fonts: saved copy first. Never saved yet + weak signal: give up after 3 s (the font stylesheet blocks the first paint),

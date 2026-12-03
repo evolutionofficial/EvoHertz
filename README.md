@@ -6,19 +6,19 @@ Analyzer spektrum dan pengukur level suara untuk musisi, dari Evolution Digital 
 - **Phase**: fase per frekuensi antara input 1 dan 2, coherence, delay, dan meter korelasi dengan nol di tengah (kanan = in phase, kiri = out of phase) dengan feather dan peak-hold cap.
 - **Level**: dB SPL (bobot A/C/Z, Fast/Slow, Leq, Max, Min, Peak, riwayat 60 detik, kalibrasi) dan VU meter.
 - **Performa**: Auto / Standard / Low-end (analisis lebih ringan di HP lemah, tampilan tetap sama).
-- **Akun**: Evo account (Google) atau tamu; Supabase yang sama dengan app Evo lain (`www/config.js`).
+- **Tanpa akun**: EvoHertz tidak perlu login. Aplikasi langsung terbuka di analyzer; tidak ada layar masuk, akun, atau koneksi ke Supabase.
 
 Asalnya dari tab Meter di EvoTune; mesin analisisnya sama (`src/core/rta.js`, `spl.js`).
 
 - **Inti (`src/core`)**: FFT, nada, RTA, SPL. ES module murni, dites dengan Vitest (`npm test`).
-- **Aplikasi (`src/app`)**: shell (login, Settings, About), mikrofon (`50-tune-audio.js`), layar (`51-hertz-main.js`), Spectrum (`55-tune-rta.js`), Level (`56-tune-spl.js`).
+- **Aplikasi (`src/app`)**: shell (Settings, About), mikrofon (`50-tune-audio.js`), layar (`51-hertz-main.js`), Spectrum (`55-tune-rta.js`), Level (`56-tune-spl.js`).
 
 ## Jalankan
 
 ```bash
 npm install
 npm run build        # src -> www (index.html, app.js, cache version di sw.js)
-npm test
+npm test              # Vitest: tests/core, tests/lib, and tests/app (Playwright; set PW_EXE to a Chromium binary if needed)
 node tools/legal-build.cjs   # setelah mengubah docs/legal/*.md
 npx wrangler dev     # http://localhost:8787
 ```
